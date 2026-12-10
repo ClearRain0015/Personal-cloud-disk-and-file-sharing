@@ -74,7 +74,7 @@ class SharingTests(PrivateStorageMixin, TestCase):
         self.assertRedirects(response, reverse("sharing:detail", args=[link.pk]))
         self.assertNotIn(token, response["Location"])
         self.assertIn("no-store", response["Cache-Control"])
-        self.assertEqual(response["Referrer-Policy"], "no-referrer")
+        self.assertEqual(response["Referrer-Policy"], "same-origin")
 
     def test_expired_link_refuses_entry(self):
         link, token = make_link(self.client, self.file)

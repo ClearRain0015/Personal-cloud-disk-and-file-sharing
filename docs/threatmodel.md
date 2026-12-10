@@ -1,6 +1,6 @@
 # 威胁建模与安全追踪矩阵
 
-第一阶段设计草案。风险为对目标架构的预测，代码路径与用例编号是后续实现和验收的追踪项。实现后应将计划路径细化到实际函数、配置项和测试方法。
+风险评级按设计时的固有风险计算。追踪表中的路径指向实现，安全测试编号对应后文验收项与测试代码，执行结果见[测试报告](test-report.md)。
 
 ## 范围、资产与信任边界
 
@@ -21,7 +21,7 @@
 
 ## STRIDE 风险及要求追踪
 
-| 威胁 | 类别 · 边界 · 评级 | 风险场景 | 安全需求与防御 | 计划代码或配置 | 验证 |
+| 威胁 | 类别 · 边界 · 评级 | 风险场景 | 安全需求与防御 | 代码或配置 | 验证 |
 | --- | --- | --- | --- | --- | --- |
 | T01 | S 假冒 · B1/B3 · 高 3×3 | 公网访问者反复尝试登录或猜测提取密码 | SR01 使用 Django 哈希与认证，按场景限制账号、链接及 IP 维度的请求，错误信息统一 | `accounts/services.py`、`accounts/models.py`、`sharing/services.py` | S01 |
 | T02 | S 假冒 · B1/B2 · 高 2×3 | Session 被固定或泄露，或代理身份来源被伪造 | SR02 登录后轮换 Session，退出失效，生产启用 Secure、HttpOnly、SameSite=Lax，限制 socket、由代理覆盖标头 | `accounts/views.py`、`config/settings/prod.py`、`deploy/nginx/` | S02、S13 |
@@ -29,9 +29,9 @@
 | T04 | T 篡改 · B1 · 高 2×3 | 第三方站点诱导浏览器提交文件、分享或账户变更 | SR04 启用 CSRF middleware，变更操作和原件计次下载须使用 POST，校验来源 | `config/settings/base.py`、各 App 视图和表单 | S04 |
 | T05 | T 篡改 · B4 · 高 3×3 | 非法文件名、类型或异常图像影响存储或解码 | SR05 服务端校验字节、格式、名称及像素，物理键由 UUID 生成，限定在私有根目录 | `drive/validators.py`、`drive/storage.py` | S05、S06 |
 | T06 | R 抵赖 · B3 · 中 2×2 | 用户否认删除、撤销或写操作，或审计显示恶意输入 | SR06 记录受控事件与可信 IP，成功业务写入同事务落日志，已知拒绝单独记录，按角色控制日志查询 | `audit/services.py`、`audit/models.py`、`audit/views.py` | S07、S13 |
-| T07 | I 信息泄露 · B1/B2/B3 · 高 3×3 | 共享凭据经代理日志、应用日志、引用页或数据库暴露 | SR07 高熵令牌只存摘要，密码仅存哈希。共享令牌经 URL 片段与 POST 传递，避开请求路径。代理与应用不记录请求体，Django 错误报告过滤敏感字段，共享响应禁止缓存与发送来源 | `sharing/services.py`、`sharing/views.py`、`config/settings/prod.py`、`deploy/` | S08 |
+| T07 | I 信息泄露 · B1/B2/B3 · 高 3×3 | 共享凭据经代理日志、应用日志、引用页或数据库暴露 | SR07 高熵令牌只存摘要，密码仅存哈希。共享令牌经 URL 片段与 POST 传递，避开请求路径。代理与应用不记录请求体，Django 错误报告过滤敏感字段，共享响应禁止缓存，浏览器仅在同源请求中发送来源 | `sharing/services.py`、`sharing/views.py`、`config/settings/prod.py`、`deploy/` | S08 |
 | T08 | I 信息泄露 · B4/B5 · 高 2×3 | 私有文件或配置被公开静态资源路由或运维误配暴露 | SR08 分离存储与公开目录，限制文件和环境配置权限，关闭生产 DEBUG，设置精确主机名单和数据库接入范围 | `drive/storage.py`、`config/settings/prod.py`、`deploy/` | S09、S14 |
-| T09 | D 拒绝服务 · B1/B4 · 高 3×3 | 超大或大量上传占满缓冲区或正式存储 | SR09 请求大小限制、分块上限、格式像素限制、锁内核验配额、清理暂存和孤儿文件 | `deploy/nginx/`、`drive/validators.py`、`drive/services.py`、维护命令 | S06、S10 |
+| T09 | D 拒绝服务 · B1/B4 · 高 3×3 | 超大或大量上传占满缓冲区或正式存储 | SR09 请求大小限制、分块上限、格式像素限制、锁内核验配额、清理暂存和孤儿文件 | `deploy/nginx/`、`drive/validators.py`、`drive/services.py`、drive/management/commands/maintain_cloud_drive.py | S06、S10 |
 | T10 | E 权限提升 · B1/B3 · 高 3×3 | 普通账号访问他人文件、目标目录或系统审计页 | SR10 每次按当前用户限定对象查询，源与目标目录均校验，管理入口需独立权限 | `drive/services.py`、`sharing/services.py`、`audit/views.py` | S11 |
 | T11 | E 权限提升 · B1/B3 · 高 3×3 | 访客以旧授权访问已撤销或超限链接，或并发突破下载上限 | SR11 每次校验访客授权、文件状态、权限、时效及撤销，原件计数在 MySQL 锁内提交 | `sharing/services.py`、`sharing/views.py` | S12、F21–F23 |
 | T12 | E 权限提升 · B6 · 高 2×3 | 文件名、资料或预览被浏览器解释成活动内容 | SR12 模板转义，预览只用转义文本及重编码图像，其余下载为附件，启用 `nosniff` | `templates/`、`drive/storage.py`、`sharing/views.py`、`config/settings/base.py` | S15 |
@@ -55,6 +55,18 @@
 | S13 | 代理记录正确来源 IP，客户端提供的转发信息不会改变应用信任值 |
 | S14 | 生产配置检查、网络监听范围、数据库运行账号权限及私有目录权限符合部署约束 |
 | S15 | 用户名称和预览文案以文本显示，文件下载用附件响应，浏览器不得嗅探内容类型 |
+
+## 代码与测试的对应
+
+| 安全用例 | 实现落点 | 验证入口 |
+| --- | --- | --- |
+| S01、S02 | accounts.services.consume_attempts、AccountLoginView、AccountLogoutView、config.settings.prod | AccountTests 的限速、Session 轮换、退出和 Cookie 测试，SharingTests 的提取限速测试 |
+| S03、S04 | drive.views.browse、Django 表单与 CSRF middleware | SharingTests 的标点搜索、分享交换 CSRF 检查，AccountTests 的资料更新 CSRF 检查 |
+| S05、S06、S09、S10 | drive.validators、drive.storage、drive.upload_handlers、drive.services.upload_file 和 finish_delete | DriveTests 的名称、格式、上传大小、私有路径、配额与清理测试，QuotaConcurrencyTests |
+| S07、S11、S13 | audit.services.client_ip 和 record、drive.services.owned_file 和 owned_folder、sharing.views.access_log | AccountTests 的审计权限、代理来源测试，DriveTests 的文件归属和跨用户移动测试，SharingTests 的访问历史测试 |
+| S08、S12 | sharing.services.enter、session_link 和 open_shared_file，config.middleware.ContentPolicyMiddleware | SharingTests 的摘要、过期、撤销、Session、查看权限测试，DownloadConcurrencyTests |
+| S14 | config.settings.prod、deploy/nginx 和 deploy/systemd | Django 生产检查及 Ubuntu 配置验收 |
+| S15 | sharing.views.preview、templates/sharing/text_preview.html、drive.services.attachment | SharingTests 的文本转义与图像重编码，DriveTests 的附件及 nosniff 测试 |
 
 ## 剩余风险与验证范围
 

@@ -1,0 +1,27 @@
+# 系统设计说明书
+
+Nginx 处理 HTTPS 和 /static/，应用请求通过 Unix socket 交给 Gunicorn。Django 服务端渲染模板，通过 ORM 访问 MySQL，通过 drive.storage 访问私有文件系统。
+
+[组件图](uml/components.puml) · [系统用例](uml/use-cases.puml) · [数据流](uml/data-flow.puml) · [部署图](uml/deployment.puml)
+
+| 模块 | 入口与职责 |
+| --- | --- |
+| config | settings/base.py 管理通用配置，dev.py 与 prod.py 分离环境，urls.py 装配路由。middleware.py 统一内容安全策略和分享缓存策略 |
+| accounts | views.py 使用 Django auth 处理 Session 与密码，services.consume_attempts 在 MySQL 中维护跨进程限速窗口 |
+| drive | views.py 渲染网盘，services.py 处理所有权、文件操作及份额。validators.py 识别内容，storage.py 负责物理路径和原子移动 |
+| sharing | services.py 处理令牌摘要、授权时限、撤销和原件次数。views.py 负责表单、预览、附件和共享历史 |
+| audit | services.record 写入结构化事件，middleware.AccessAuditMiddleware 记录对象及权限拒绝，views.py 提供受权限控制的只读日志 |
+
+## 数据与事务
+
+DriveSpace 以 User 为主键，每位用户唯一登记一个根目录，所有可用文件都归属一个 Folder。目录与文件的显示名经 Unicode 规范化，以规范化结果的 SHA-256 作为名称索引键。Folder、StoredFile 和 ShareLink 的主标识为 UUID。物理存储键独立于文件 UUID 与显示名。[实体关系图](uml/entities.puml)
+
+上传先暂存和识别格式，再锁定 DriveSpace 行并复核目录、名称和配额。暂存与正式目录位于同一文件系统，磁盘移动后提交可用文件元数据。逻辑删除将文件改为待清理，并清空目录关系与名称键。物理删除可以重试，仅由待清理转为已删除时返还配额。
+
+浏览器通过 URL 片段取得分享令牌，经受 CSRF 保护的 POST 提交。Session 保存最多 20 条当前分享的持有证明与授权状态，并使用绝对期限。原件下载按 StoredFile → ShareLink 加锁，在锁内检查当前状态；成功打开文件后计次，事务提交后开始发送。
+
+[认证时序](uml/login.puml) · [文件活动](uml/file-activity.puml) · [上传与下载](uml/file-transfer.puml) · [共享时序](uml/sharing.puml)
+
+## 安全控制
+
+文本预览走模板转义，图像预览缩放后重编码为 PNG。所有权通过 ORM 条件限定，审计权限由 Django Permission 判定，分享权只授予具体文件。跨站请求省略来源，浏览器同源表单保留 Django CSRF 所需来源信息。部署对象与权限见 [部署手册](deployment.md)，安全需求与代码和测试的对应见 [威胁模型](threatmodel.md)。

@@ -88,3 +88,12 @@ summary.button { list-style: none; }
   .tool > form { position: static; }
 }
 .text-preview { white-space: pre-wrap; overflow-wrap: anywhere; }
+.search .button { flex: 0 0 auto; white-space: nowrap; }
+.file-name small.mobile-meta { display: none; }
+@media (max-width: 38rem) {
+  .file-pane th:nth-child(3), .file-pane td:nth-child(3),
+  .file-pane th:nth-child(4), .file-pane td:nth-child(4) { display: none; }
+  .file-pane td, .file-pane th { padding: .65rem .6rem; }
+  .file-pane .file-name { min-width: 6rem; }
+  .file-name small.mobile-meta { display: block; }
+}

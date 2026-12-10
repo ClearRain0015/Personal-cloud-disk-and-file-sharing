@@ -14,6 +14,7 @@ from django.urls import reverse
 from audit.models import AuditLog, Event, Result
 from drive import services, storage
 from drive.models import FileStatus, Folder, StoredFile
+from drive.validators import file_name
 
 
 User = get_user_model()
@@ -158,6 +159,10 @@ class DriveTests(PrivateStorageMixin, TestCase):
     def test_large_body_is_rejected_before_publishing(self):
         self.upload()
         self.assertFalse(StoredFile.objects.exists())
+
+    def test_display_name_must_be_a_single_name(self):
+        with self.assertRaises(ValidationError):
+            file_name("folder/report.txt")
 
     def test_display_name_does_not_determine_path(self):
         self.upload("document.txt")

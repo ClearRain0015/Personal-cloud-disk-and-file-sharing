@@ -51,7 +51,7 @@
       {% endfor %}
       {% for file in page_obj %}
         <tr>
-          <td class="file-name">{{ file.display_name }}{% if query %}<small>{{ file.folder.name }}</small>{% endif %}</td>
+          <td class="file-name">{{ file.display_name }}{% if query %}<small>{{ file.folder.name }}</small>{% endif %}<small class="mobile-meta">{{ file.detected_type }} · {{ file.created_at|date:"m-d H:i" }}</small></td>
           <td class="nowrap">{{ file.size_bytes|filesizeformat }}</td><td>{{ file.detected_type }}</td><td class="nowrap">{{ file.created_at|date:"Y-m-d H:i" }}</td>
           <td>
             <a href="{% url 'drive:download' file.pk %}">下载</a>

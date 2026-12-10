@@ -1,0 +1,121 @@
+# Ubuntu 部署手册
+
+示例以 Ubuntu 24.04、Python 3.12、MySQL 8.4 LTS 和独立域名 drive.example.com 为基线。将域名替换为实际 DNS 名称。防火墙对外开放 80/443，SSH 仅向运维来源开放，MySQL 只监听本机地址。
+
+## 1. 安装依赖与准备目录
+
+在干净的 Ubuntu 主机配置 [MySQL 官方 APT 仓库](https://dev.mysql.com/doc/mysql-apt-repo-quick-guide/en/)，选择 mysql-8.4-lts 软件源，再安装以下依赖。
+
+~~~bash
+sudo apt update
+sudo apt install nginx mysql-server certbot python3.12-venv python3.12-dev \
+  build-essential pkg-config libmysqlclient-dev
+sudo adduser --system --group --home /var/lib/cloud-drive cloud-drive
+sudo install -d -m 0750 /etc/cloud-drive
+sudo install -d -o cloud-drive -g cloud-drive -m 0700 /var/lib/cloud-drive
+~~~
+
+将已验收的代码检出到 /opt/cloud-drive。代码及其虚拟环境由部署账号更新，cloud-drive 服务账号需要读取及执行权限。应用私有目录在 /var/lib/cloud-drive。
+
+~~~bash
+cd /opt/cloud-drive
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+sudo install -d -o cloud-drive -g www-data -m 0755 /opt/cloud-drive/staticfiles
+~~~
+
+## 2. 初始化 MySQL
+
+在 MySQL 服务端配置中设置 bind-address=127.0.0.1，并重启 mysql。通过本机的 MySQL 管理账号执行以下 SQL，将两个密码占位值换成独立的随机密码。开发环境可使用单独的开发账号和数据库。
+
+~~~sql
+CREATE DATABASE cloud_drive CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+CREATE USER 'cloud_drive_app'@'127.0.0.1' IDENTIFIED BY '<runtime password>';
+CREATE USER 'cloud_drive_migrate'@'127.0.0.1' IDENTIFIED BY '<migration password>';
+GRANT SELECT, INSERT, UPDATE, DELETE ON cloud_drive.* TO 'cloud_drive_app'@'127.0.0.1';
+GRANT ALL PRIVILEGES ON cloud_drive.* TO 'cloud_drive_migrate'@'127.0.0.1';
+~~~
+
+SQL 仅用于运维初始化，应用请求的数据访问由 Django ORM 完成。若数据库位于独立私网主机，应限制来访地址，并配置数据库 TLS 和受信 CA。单机部署使用此处的回环地址。
+
+## 3. 注入环境并执行迁移
+
+创建仅 root 可读的 /etc/cloud-drive/app.env 和 /etc/cloud-drive/migrate.env，权限设为 0600。用 Python 的 secrets 模块生成 SECRET_KEY，配置文件本身放在 Git 之外。
+
+~~~ini
+DJANGO_SETTINGS_MODULE=config.settings.prod
+SECRET_KEY=<random secret>
+ALLOWED_HOSTS=drive.example.com
+DB_NAME=cloud_drive
+DB_USER=cloud_drive_app
+DB_PASSWORD=<runtime password>
+DB_HOST=127.0.0.1
+DB_PORT=3306
+PRIVATE_STORAGE_ROOT=/var/lib/cloud-drive
+~~~
+
+migrate.env 采用相同配置，只将 DB_USER、DB_PASSWORD 换成迁移账号的凭据。若需要调整单文件大小，将 UPLOAD_MAX_BYTES 与 Nginx client_max_body_size 同步，给 multipart 留出开销。
+
+~~~bash
+sudo systemd-run --wait --pipe --uid=cloud-drive \
+  -p WorkingDirectory=/opt/cloud-drive -p EnvironmentFile=/etc/cloud-drive/migrate.env \
+  /opt/cloud-drive/.venv/bin/python manage.py migrate --noinput
+
+sudo systemd-run --wait --pipe --uid=cloud-drive \
+  -p WorkingDirectory=/opt/cloud-drive -p EnvironmentFile=/etc/cloud-drive/app.env \
+  /opt/cloud-drive/.venv/bin/python manage.py collectstatic --noinput
+
+sudo systemd-run --wait --pipe --uid=cloud-drive \
+  -p WorkingDirectory=/opt/cloud-drive -p EnvironmentFile=/etc/cloud-drive/app.env \
+  /opt/cloud-drive/.venv/bin/python manage.py check --deploy
+~~~
+
+首次部署可用相同 EnvironmentFile 执行 manage.py createsuperuser 创建审计管理员。日常可通过 Django ORM 给指定账号授予 audit.view_auditlog 权限。审计页为 /audit/。
+
+## 4. 启动 Gunicorn 与 Nginx
+
+将 [Gunicorn 服务及维护单元](../deploy/systemd/)复制到 /etc/systemd/system/，由 systemd 管理应用和每日清理。应用进程使用 cloud-drive 用户，Nginx 通过 www-data 组连接 Unix socket。私有目录权限为 0700，套接字组权限仅用于转发。
+
+~~~bash
+sudo install -m 0644 deploy/systemd/cloud-drive.service /etc/systemd/system/
+sudo install -m 0644 deploy/systemd/cloud-drive-maintenance.service /etc/systemd/system/
+sudo install -m 0644 deploy/systemd/cloud-drive-maintenance.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now cloud-drive.service cloud-drive-maintenance.timer
+~~~
+
+先获取域名 TLS 证书。采用 Certbot standalone 时，确认域名已解析且公网 80 端口可以验证，并在申请证书期间释放该端口。若使用课程平台提供的证书，将证书和私钥路径替换为实际位置。
+
+~~~bash
+sudo systemctl stop nginx
+sudo certbot certonly --standalone -d drive.example.com
+~~~
+
+复制 [Nginx 配置](../deploy/nginx/cloud-drive.conf)到 /etc/nginx/sites-available/cloud-drive，在该副本中更新域名和证书路径，然后启用站点。
+
+~~~bash
+sudo ln -s /etc/nginx/sites-available/cloud-drive /etc/nginx/sites-enabled/cloud-drive
+sudo nginx -t
+sudo systemctl enable --now nginx
+sudo systemctl reload nginx
+~~~
+
+静态映射只指向 /opt/cloud-drive/staticfiles/。浏览器对私有文件的请求由 Django 授权。Nginx 为 Django 提供可信的代理协议和客户端 IP 头，请求日志只记录方法、路径和状态等元数据。证书续期可采用服务提供方的自动续期流程；使用 standalone 续期时，应配置维护窗口及 nginx 启停钩子，再用 certbot renew --dry-run 验证。
+
+## 5. 验收、维护和恢复
+
+~~~bash
+curl -I http://drive.example.com/
+curl -I https://drive.example.com/account/login/
+sudo systemctl status cloud-drive
+sudo journalctl -u cloud-drive -n 50
+sudo systemctl restart cloud-drive
+sudo systemctl stop cloud-drive
+sudo systemctl start cloud-drive
+~~~
+
+- 使用不同账号核对文件归属、分享历史权限和审计日志，使用匿名访客核对提取密码、撤销及下载限次。
+- 在 HTTPS 浏览器确认 Session Cookie 安全属性。核对 Nginx 日志、审计 IP 以及 Gunicorn 套接字的属组与权限。
+- 日常维护由 cloud-drive-maintenance.timer 重试待清理文件并删除过期会话和限速窗口。清理孤儿文件前先停应用和维护任务，再用同一环境执行 manage.py maintain_cloud_drive --prune-orphans-offline。
+- 一致备份可在维护窗口停写，再生成 MySQL 逻辑备份和私有存储归档，连同版本与权限清单保存到访问受限的备份位置。演练恢复时将同一批次的数据库和文件恢复到隔离环境，验证文件完整、授权仍生效、配额与日志一致。
+- 更新时备份后执行迁移与静态收集，再重启服务。需要回滚时匹配代码、迁移状态和同批次的数据与私有文件。

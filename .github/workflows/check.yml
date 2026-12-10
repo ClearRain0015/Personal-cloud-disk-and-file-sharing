@@ -1,0 +1,52 @@
+name: Django checks
+
+on: [push, pull_request]
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libmysqlclient-dev pkg-config
+          python -m pip install -r requirements-dev.txt
+      - name: Start isolated MySQL
+        run: |
+          db_password="$(openssl rand -hex 24)"
+          django_key="$(openssl rand -hex 40)"
+          echo "::add-mask::$db_password"
+          echo "::add-mask::$django_key"
+          docker run --detach --name cloud-drive-mysql -p 127.0.0.1:33306:3306 \
+            -e MYSQL_ROOT_PASSWORD="$db_password" -e MYSQL_ROOT_HOST=% \
+            -e MYSQL_DATABASE=cloud_drive mysql:8.4
+          for attempt in {1..40}; do
+            if docker exec cloud-drive-mysql mysqladmin ping --host 127.0.0.1 --silent >/dev/null 2>&1; then break; fi
+            sleep 2
+          done
+          docker exec cloud-drive-mysql mysqladmin ping --host 127.0.0.1 --silent >/dev/null 2>&1
+          {
+            echo "DB_NAME=cloud_drive"
+            echo "DB_USER=root"
+            echo "DB_PASSWORD=$db_password"
+            echo "DB_HOST=127.0.0.1"
+            echo "DB_PORT=33306"
+            echo "SECRET_KEY=$django_key"
+            echo "ALLOWED_HOSTS=localhost,testserver"
+            echo "PRIVATE_STORAGE_ROOT=${RUNNER_TEMP}/cloud-drive-files"
+          } >> "$GITHUB_ENV"
+      - name: Verify migrations and test against MySQL
+        run: |
+          python manage.py makemigrations --check --dry-run
+          python manage.py migrate --noinput
+          python manage.py check
+          python manage.py test --noinput
+      - name: Verify production settings
+        run: python manage.py check --deploy --settings=config.settings.prod
+      - name: Scan Python code
+        run: python -m bandit -r config accounts drive sharing audit -ll

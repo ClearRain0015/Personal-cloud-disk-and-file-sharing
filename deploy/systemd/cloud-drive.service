@@ -1,0 +1,22 @@
+[Unit]
+Description=Cloud Drive Django application
+After=network.target
+
+[Service]
+Type=simple
+User=cloud-drive
+Group=www-data
+WorkingDirectory=/opt/cloud-drive
+EnvironmentFile=/etc/cloud-drive/app.env
+RuntimeDirectory=cloud-drive
+RuntimeDirectoryMode=0750
+ExecStart=/opt/cloud-drive/.venv/bin/gunicorn --workers 3 --timeout 60 --bind unix:/run/cloud-drive/gunicorn.sock --umask 0007 config.wsgi:application
+Restart=on-failure
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/run/cloud-drive /var/lib/cloud-drive
+
+[Install]
+WantedBy=multi-user.target
