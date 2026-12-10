@@ -1,0 +1,36 @@
+{% load static %}
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}我的网盘{% endblock %} · 方寸网盘</title>
+  <link rel="stylesheet" href="{% static 'app.css' %}">
+  {% block head %}{% endblock %}
+</head>
+<body>
+  <a class="skip-link" href="#main">跳至内容</a>
+  <header class="site-header">
+    <div class="header-content">
+      <a class="brand" href="{% url 'home' %}"><span class="brand-mark" aria-hidden="true"></span>方寸网盘</a>
+      <nav aria-label="主导航">
+        {% if user.is_authenticated %}
+          <a href="{% url 'home' %}">我的文件</a>
+          {% if perms.audit.view_auditlog %}<a href="{% url 'audit:history' %}">审计日志</a>{% endif %}
+          <a href="{% url 'accounts:profile' %}">个人资料</a>
+          <form method="post" action="{% url 'accounts:logout' %}">
+            {% csrf_token %}<button class="plain" type="submit">退出</button>
+          </form>
+        {% else %}
+          <a href="{% url 'accounts:login' %}">登录</a>
+          <a href="{% url 'accounts:register' %}">注册</a>
+        {% endif %}
+      </nav>
+    </div>
+  </header>
+  <main id="main" class="main">
+    {% for message in messages %}<p class="notice {{ message.tags }}" role="status">{{ message }}</p>{% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

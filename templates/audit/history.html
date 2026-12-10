@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}审计日志{% endblock %}
+{% block content %}
+<h1>审计日志</h1>
+<div class="table-frame"><table>
+  <thead><tr><th scope="col">时间</th><th scope="col">账号</th><th scope="col">操作</th><th scope="col">对象</th><th scope="col">结果</th><th scope="col">来源 IP</th></tr></thead>
+  <tbody>
+  {% for entry in object_list %}
+    <tr><td>{{ entry.created_at|date:"Y-m-d H:i:s" }}</td><td>{{ entry.actor.username|default:"访客" }}</td><td>{{ entry.get_event_display }}</td><td>{{ entry.object_id|default:"—" }}</td><td>{{ entry.get_result_display }}</td><td>{{ entry.ip|default:"—" }}</td></tr>
+  {% empty %}
+    <tr><td colspan="6" class="empty">暂无审计记录。</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% include "pagination.html" %}
+{% endblock %}
