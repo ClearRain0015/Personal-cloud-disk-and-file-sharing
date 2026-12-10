@@ -1,0 +1,28 @@
+{% extends 'drive/workspace.html' %}
+{% block title %}回收站 · 个人网盘{% endblock %}
+{% block content %}
+<header class="page-head"><div><h1>回收站</h1><p>恢复文件后，可重新创建分享。</p></div></header>
+{% if page.object_list %}
+<div class="panel table-wrap">
+  <table aria-label="回收站文件">
+    <thead><tr><th scope="col">文件名</th><th scope="col">大小</th><th scope="col">移入时间</th><th scope="col" class="align-end">操作</th></tr></thead>
+    <tbody>
+    {% for file in page %}
+      <tr>
+        <td class="share-file">{{ file.name }}</td>
+        <td class="nowrap muted">{{ file.size|filesizeformat }}</td>
+        <td class="nowrap muted">{{ file.trashed_at|date:'Y-m-d H:i' }}</td>
+        <td class="align-end nowrap"><div class="row-actions">
+          <form method="post" action="{% url 'file-restore' file.id %}">{% csrf_token %}<button type="submit" class="text-button">恢复</button></form>
+          <a class="danger-text" href="{% url 'file-purge' file.id %}">永久删除</a>
+        </div></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% include 'drive/pagination.html' %}
+{% else %}
+<section class="panel empty"><h2>回收站是空的</h2><p>移入回收站的文件会出现在这里。</p></section>
+{% endif %}
+{% endblock %}

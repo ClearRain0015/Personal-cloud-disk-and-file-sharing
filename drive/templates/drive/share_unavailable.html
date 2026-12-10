@@ -1,0 +1,14 @@
+{% extends 'drive/public.html' %}
+{% block title %}分享不可用 · 个人网盘{% endblock %}
+{% block content %}
+<section class="panel section-panel narrow">
+  <h1>分享不可用</h1>
+  <p class="muted">链接可能已失效，或当前账号没有权限。</p>
+  {% if not request.user.is_authenticated %}
+    <p class="muted">如果文件分享给了你的账号，请登录后重新打开原链接。</p>
+    <a class="button" href="{% url 'login' %}">登录</a>
+  {% else %}
+    <a class="button" href="{% url 'files' %}">回到我的网盘</a>
+  {% endif %}
+</section>
+{% endblock %}

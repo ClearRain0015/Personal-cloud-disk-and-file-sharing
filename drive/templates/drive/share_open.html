@@ -1,0 +1,8 @@
+{% extends 'drive/public.html' %}
+{% block title %}{{ file.name }} · 文件分享{% endblock %}
+{% block content %}
+<section class="panel section-panel share-panel">
+  <header class="page-head"><div><h1>{{ file.name }}</h1><p>{{ file.size|filesizeformat }} · 有效至 {{ link.expires_at|date:'Y-m-d H:i' }}</p></div><a class="button primary" href="{{ download_url }}">下载文件</a></header>
+  {% include 'drive/preview.html' %}
+</section>
+{% endblock %}

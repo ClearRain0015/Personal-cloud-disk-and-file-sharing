@@ -1,0 +1,18 @@
+{% extends 'drive/workspace.html' %}
+{% block title %}分享已创建 · 个人网盘{% endblock %}
+{% block content %}
+<header class="page-head"><div><h1>分享已创建</h1><p>{{ link.file.name }}</p></div></header>
+<section class="panel section-panel narrow">
+  <dl class="facts">
+    <div><dt>可下载的人</dt><dd>{% if link.recipient %}{{ link.recipient.username }}{% else %}持链接的任何人{% endif %}</dd></div>
+    <div><dt>到期时间</dt><dd>{{ link.expires_at|date:'Y-m-d H:i' }}</dd></div>
+  </dl>
+  <label for="share-url">分享链接</label>
+  <div class="copy-field">
+    <input id="share-url" type="url" value="{{ url }}" readonly aria-describedby="copy-hint" spellcheck="false">
+    <button class="button primary" type="button" data-copy="share-url" hidden>复制</button>
+  </div>
+  <p id="copy-hint" class="muted small" aria-live="polite">链接只在这里显示，请复制保存。</p>
+  <div class="actions"><a class="button" href="{% url 'shares' %}">分享管理</a><a class="text-link" href="{% url 'file-detail' link.file_id %}">返回文件</a></div>
+</section>
+{% endblock %}

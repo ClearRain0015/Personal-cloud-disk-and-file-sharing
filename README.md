@@ -1,99 +1,60 @@
-# 基于 Django 的个人网盘与可控文件共享系统
+# 个人网盘
 
-Personal Cloud Drive and Controlled File Sharing System
+《安全开发模型及安全编程》小组项目。用 Django 实现私有文件管理和可撤销的文件分享。
 
-本项目是安全软件开发课程的小组作业。用户可在个人空间内管理文件，并为单个文件创建带有效期、提取密码、下载次数上限和访问权限的分享链接。项目同时交付需求、设计、威胁建模、测试与部署文档，记录从安全需求到实现和验证的过程。
+## 在 Windows 启动
 
-**当前进度：第一阶段，需求分析与总体设计。** 业务代码、数据库迁移、测试用例和部署配置将在总体设计确认后按模块提交。以下功能、命令和部署结构描述的是目标版本。
+在 PowerShell 进入本目录后运行以下命令。首次启动前安装 Python 3.12 或更新版本。
 
-## 功能范围
-
-| 模块 | 功能 |
-| --- | --- |
-| `accounts` 用户与会话 | 注册、登录、退出、密码修改、资料管理、登录失败处理和会话安全 |
-| `drive` 个人网盘 | 文件上传、下载、删除、重命名、移动、列表和搜索，创建和删除文件夹，显示文件元数据与个人用量 |
-| `sharing` 可控分享 | 创建及撤销单文件链接，设置有效期、提取密码、下载上限和预览或下载权限，查看共享与访问记录 |
-| `audit` 审计 | 记录认证、文件操作、分享访问和权限拒绝等重要事件，按权限查看相关记录 |
-
-一期覆盖单文件共享。文件夹共享作为后续扩展。
-
-## 技术栈与架构
-
-- Python 3.12 和 Django 5.2 LTS。业务访问数据库统一使用 Django ORM，身份认证及 Session 使用 Django 内置机制。
-- MySQL 8.x，默认设计基线为 8.4 LTS 和 InnoDB，保存用户、会话、文件元数据、分享规则和审计记录。
-- Django Templates、HTML、CSS 和原生 JavaScript。页面由 Django 渲染。
-- Ubuntu 生产环境由 Nginx 终止 HTTPS、提供静态资源并转发动态请求。Gunicorn 运行 Django WSGI 应用。
-- 文件内容以随机存储标识写入服务器私有目录。所有者下载和分享读取都经 Django 授权。
-
-```text
-浏览器 ── HTTPS ── Nginx ── Unix socket ── Gunicorn / Django
-                     │                         ├── Django ORM ── MySQL
-                     └── 应用静态资源            └── 文件服务 ── 私有存储
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe manage.py migrate
+.\.venv\Scripts\python.exe manage.py runserver 127.0.0.1:8765
 ```
 
-## 安全设计
+打开 [本机网盘](http://127.0.0.1:8765/)，注册后即可上传文件。需要使用运维后台时，执行以下命令创建管理员，然后访问 `/ops/`。
 
-- 所有者身份来自当前会话。文件和文件夹的查询、修改与移动均校验归属，分享权限由服务端判定。
-- 上传校验文件名、实际字节大小和服务端识别的格式，并检查个人配额。文件通过私有存储服务读取，下载使用附件响应，仅对受支持格式提供受控预览。
-- 共享令牌来自密码学安全随机源，数据库只保存令牌哈希。提取密码使用 Django 密码哈希。访问时重新检查过期、撤销和权限，下载次数在 MySQL 事务内扣减。
-- 写操作启用 CSRF 校验，模板使用默认转义。生产启用 HTTPS 和安全 Cookie，并对认证与提取密码入口限速。
-- 审计记录操作者、事件、时间、IP、对象及结果。应用与代理日志统一过滤密码、Session 标识、完整共享令牌等敏感数据。
-- 密钥和数据库凭据注入运行环境。生产关闭 `DEBUG`，限制 `ALLOWED_HOSTS`，分离数据库迁移与应用运行账号。
-
-## 预计目录结构
-
-```text
-.
-├── manage.py
-├── config/            # Django 配置与项目路由
-├── accounts/          # 认证、资料、登录防护
-├── drive/             # 文件、文件夹、配额与私有存储
-├── sharing/           # 共享规则、授权与访问历史
-├── audit/             # 审计事件和查询权限
-├── templates/
-├── static/
-├── private_storage/   # 仅本地开发使用，内容由 Git 忽略
-├── tests/
-├── docs/              # 项目章程、SRS、SDD、威胁模型、测试与部署手册
-├── deploy/            # Nginx 与 systemd 示例
-├── requirements.txt
-├── requirements-dev.txt
-├── .env.example
-└── README.md
+```powershell
+.\.venv\Scripts\python.exe manage.py createsuperuser
 ```
 
-## 开发与部署准备
+本地数据默认保存在 `.local/`。SQLite 保存账户、文件归属、分享状态和操作记录，原文件保存在 `.local/files/`。单文件上限 20 MiB，每个用户 200 MiB，回收站中的文件继续占用空间。
 
-项目骨架提交后，开发者使用 Python 虚拟环境、独立的 MySQL 开发库和私有存储目录。应用从环境变量读取 `SECRET_KEY`、`ALLOWED_HOSTS`、`DB_NAME`、`DB_USER`、`DB_PASSWORD`、`DB_HOST`、`DB_PORT` 和 `PRIVATE_STORAGE_ROOT`。以届时仓库中的 `.env.example` 为准。
+## 演示路径
 
-设置开发环境变量、创建数据库和启用虚拟环境后，计划使用以下命令。
+1. 注册两个账号。用第一个账号上传一个 UTF-8 文本文件或一张 PNG、JPEG 图片，打开文件页查看预览。
+2. 创建一条「持链接的任何人」分享。复制链接，在隐私窗口打开并下载。
+3. 创建一条「指定账号」分享，填入第二个账号的用户名。同一链接在匿名窗口打不开，登录第二个账号后可以打开。
+4. 回到第一个账号，在分享管理撤销链接，然后用第二个账号再次访问。接着将文件移入回收站并恢复，验证原分享仍失效。
+5. 查看操作记录。下载记录表示服务端已放行请求，客户端接收文件的进度由浏览器管理。
 
-```bash
-python -m pip install -r requirements.txt -r requirements-dev.txt
-python manage.py migrate
-python manage.py check
-python manage.py runserver
+分享链接只在创建结果页显示一次。预览支持不超过 256 KiB 的 UTF-8 文本（`.txt`、`.md`、`.csv`、`.log`）和不超过 5 MiB 的 PNG、JPEG。文本按普通文本显示，图片经解码后缩放并重新编码。
+
+## 权限与回归检查
+
+| 请求 | 放行条件 | 实现位置 |
+| --- | --- | --- |
+| 文件详情、下载、预览、重命名 | 当前用户拥有该文件，文件处于正常状态 | `drive/services.py` 的 `owned_files`，`drive/views.py` 的各入口 |
+| 分享详情、预览、下载 | 链接在有效期内、未撤销、原文件正常；指定账号分享还要求当前用户匹配 | `drive/services.py` 的 `share_access` |
+| 撤销、移入回收站和恢复 | 仅所有者可操作，状态变更走带 CSRF 校验的 POST | `drive/services.py` 的 `change_file`、`revoke_share` |
+| 账户管理和全局审计 | 运维后台仅对工作人员开放，账户管理限超级用户，审计记录按权限只读 | `drive/admin.py` |
+
+匿名访问的凭证是链接。应用仅保存随机令牌摘要，分享响应设为禁止缓存，Django 日志过滤分享路径。撤销对提交成功后的新请求生效。所有者可以阅读自己的操作记录，运维后台可查看登录失败等全局事件。
+
+```powershell
+.\.venv\Scripts\python.exe manage.py check
+.\.venv\Scripts\python.exe manage.py test
 ```
 
-部署手册将说明 Ubuntu 环境准备、MySQL 账号和权限、迁移、静态资源收集、Nginx HTTPS 配置、Gunicorn 的 systemd 服务管理以及备份恢复。Nginx 仅公开应用静态资源，私有文件目录由 Django 文件服务读取。生产使用独立配置运行 `python manage.py check --deploy`。
+用例使用独立数据库和临时目录，覆盖账号、对象级隔离、匿名分享和指定账号分享、撤销、恢复、预览、CSRF、输入转义和超限上传。组内可把指定接收人和撤销测试的运行结果纳入答辩证据链。
 
-## 开发路线与验收
+## 演示环境部署
 
-1. 评审总体设计、实体关系、业务流程和威胁模型。
-2. 建立项目骨架、MySQL 迁移与自动检查，交付账号和会话模块。
-3. 实现个人网盘、私有存储、文件夹管理和配额。
-4. 实现共享授权、受控预览、并发下载计数和审计查询。
-5. 完成安全回归、PlantUML、Ubuntu 部署演练及课程验收材料。
+- 使用生产 WSGI 服务加载 `config.wsgi:application`。环境变量 `DRIVE_MODE=production` 关闭调试，`DRIVE_SECRET_KEY` 从部署环境注入，`DRIVE_HOSTS` 填写实际域名。生产模式默认关闭注册，可在运维后台预建演示账号，或用 `DRIVE_PUBLIC_REGISTRATION=1` 启用注册。
+- 在 Nginx 终止 HTTPS，限制上传请求体为 `21m`，对登录和匿名分享路由配置请求频率上限。若反向代理与应用通过本机回环通信，代理应覆盖 `X-Forwarded-Proto` 和 `X-Real-IP`，应用可设置 `DRIVE_TRUST_PROXY=1` 读取它们。代理的访问日志和错误采集应过滤 `/s/` 下的原始 URL。
+- 运行 `manage.py collectstatic --noinput` 后，将 `.local/static/` 映射为公开 `/static/`。通过 `DRIVE_DATA_DIR` 可指定数据目录，数据库和私有文件目录应位于任何公开映射之外。部署后应检查下载入口、HTTPS 和代理日志中的实际行为。
+- 使用生产配置执行 `manage.py check --deploy`。若部署域名和子域都长期支持 HTTPS，可设置 `DRIVE_HSTS_SUBDOMAINS=1`。确认接受预加载策略后可设置 `DRIVE_HSTS_PRELOAD=1`。两个选项根据实际域名条件决定。
+- 备份时暂停写入，配套保存数据库和私有文件目录。恢复演练后，验证文件所有权、分享状态与预览访问。当前配置面对单机演示环境，SQLite 写事务串行处理。
 
-功能测试至少 20 条，安全测试至少 5 条。覆盖身份认证、文件操作、所有权隔离、分享规则和并发计数，以及 XSS、CSRF、SQL 注入、路径穿越、非法文件类型等防御。验收保留 Django 测试、`check`、`check --deploy` 和 Bandit 的实际执行结果，Bandit 高危问题清零后进入发布验收。
-
-## 分支协作
-
-`main` 保存项目说明及后续通过验收的版本。`develop` 用于总体设计和阶段开发。每个模块同步更新测试、设计和安全追踪记录，通过检查后再合并。小组分工由成员确认后记录在项目章程中。
-
-## 设计参考
-
-- [Django 版本支持](https://www.djangoproject.com/download/)
-- [Django MySQL 后端说明](https://docs.djangoproject.com/en/5.2/ref/databases/#mysql-notes)
-- [Django 生产部署检查清单](https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/)
-- [OWASP 文件上传安全指南](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html)
+[Django 部署检查清单](https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/)

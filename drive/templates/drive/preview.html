@@ -1,0 +1,7 @@
+{% if preview_image_url %}
+  <div class="image-preview"><img src="{{ preview_image_url }}" alt="{{ file.name }}" data-preview-image><p class="muted" data-preview-error hidden>这张图片无法预览，可下载后查看。</p></div>
+{% elif preview_text is not None %}
+  <pre class="text-preview" tabindex="0">{{ preview_text }}</pre>
+{% else %}
+  <div class="preview-empty">此文件可下载查看。</div>
+{% endif %}

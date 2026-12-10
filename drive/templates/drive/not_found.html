@@ -1,0 +1,5 @@
+{% extends 'drive/public.html' %}
+{% block title %}页面不可用 · 个人网盘{% endblock %}
+{% block content %}
+<section class="panel section-panel narrow"><h1>页面不可用</h1><p class="muted">请检查链接或返回网盘。</p><a class="button" href="{% url 'files' %}">回到网盘</a></section>
+{% endblock %}

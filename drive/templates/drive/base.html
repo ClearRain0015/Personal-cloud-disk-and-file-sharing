@@ -1,0 +1,13 @@
+{% load static %}<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}个人网盘{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'drive/app.css' %}">
+  <script src="{% static 'drive/app.js' %}" defer></script>
+</head>
+<body>
+{% block body %}{% endblock %}
+</body>
+</html>

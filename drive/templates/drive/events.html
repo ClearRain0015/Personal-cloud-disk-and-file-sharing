@@ -1,0 +1,24 @@
+{% extends 'drive/workspace.html' %}
+{% block title %}操作记录 · 个人网盘{% endblock %}
+{% block content %}
+<header class="page-head"><div><h1>操作记录</h1><p>查看你的账号、文件和分享的操作。</p></div></header>
+{% if page.object_list %}
+<div class="panel table-wrap">
+  <table aria-label="操作记录">
+    <thead><tr><th scope="col">时间</th><th scope="col">操作</th><th scope="col">文件</th><th scope="col">操作者</th><th scope="col">结果</th></tr></thead>
+    <tbody>{% for event in page %}
+      <tr>
+        <td class="nowrap muted">{{ event.created_at|date:'Y-m-d H:i:s' }}</td>
+        <td class="nowrap">{{ event.get_action_display }}</td>
+        <td class="share-file">{{ event.target|default:'—' }}</td>
+        <td>{{ event.actor.username|default:'访客' }}</td>
+        <td class="nowrap">{% if event.allowed %}<span class="status active">通过</span>{% else %}<span class="status revoked">拒绝</span>{% endif %}</td>
+      </tr>
+    {% endfor %}</tbody>
+  </table>
+</div>
+{% include 'drive/pagination.html' %}
+{% else %}
+<section class="panel empty"><h2>暂无操作记录</h2></section>
+{% endif %}
+{% endblock %}

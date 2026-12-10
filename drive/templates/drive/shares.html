@@ -1,0 +1,31 @@
+{% extends 'drive/workspace.html' %}
+{% block title %}分享管理 · 个人网盘{% endblock %}
+{% block content %}
+<header class="page-head"><div><h1>分享管理</h1><p>{{ page.paginator.count }} 条分享</p></div></header>
+{% if page.object_list %}
+<div class="panel table-wrap">
+  <table aria-label="分享列表">
+    <thead><tr><th scope="col">文件</th><th scope="col">接收者</th><th scope="col">到期时间</th><th scope="col">最近下载</th><th scope="col">状态</th><th scope="col" class="align-end">操作</th></tr></thead>
+    <tbody>
+    {% for link in page %}{% with status=link.status %}
+      <tr>
+        <td class="share-file">{% if link.file.trashed_at %}{{ link.file.name }}{% else %}<a class="file-name" href="{% url 'file-detail' link.file_id %}">{{ link.file.name }}</a>{% endif %}</td>
+        <td>{% if link.recipient %}{{ link.recipient.username }}{% else %}持链接的人{% endif %}</td>
+        <td class="nowrap muted">{{ link.expires_at|date:'m-d H:i' }}</td>
+        <td class="nowrap muted">{{ link.last_download|date:'m-d H:i'|default:'—' }}</td>
+        <td class="nowrap"><span class="status {{ status }}">{% if status == 'active' %}有效{% elif status == 'expired' %}已过期{% else %}已撤销{% endif %}</span></td>
+        <td class="align-end nowrap">{% if status == 'active' %}
+          <form action="{% url 'share-revoke' link.id %}" method="post" data-confirm="撤销后，接收者将无法再次访问此链接。继续吗？">
+            {% csrf_token %}<button type="submit" class="text-button">撤销</button>
+          </form>
+        {% else %}<span class="muted">—</span>{% endif %}</td>
+      </tr>
+    {% endwith %}{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% include 'drive/pagination.html' %}
+{% else %}
+<section class="panel empty"><h2>还没有分享</h2><p>打开文件后，可以在文件页创建分享。</p><a class="button" href="{% url 'files' %}">我的文件</a></section>
+{% endif %}
+{% endblock %}

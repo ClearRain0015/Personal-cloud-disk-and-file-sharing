@@ -1,0 +1,26 @@
+{% extends 'drive/base.html' %}
+{% block body %}
+<div class="workspace">
+  <a class="skip" href="#main">跳到内容</a>
+  <aside class="sidebar">
+    {% include 'drive/brand.html' %}
+    <nav class="navigation" aria-label="网盘导航">
+      <a href="{% url 'files' %}" {% if section == 'files' %}aria-current="page"{% endif %}>我的文件</a>
+      <a href="{% url 'shares' %}" {% if section == 'shares' %}aria-current="page"{% endif %}>分享管理</a>
+      <a href="{% url 'trash' %}" {% if section == 'trash' %}aria-current="page"{% endif %}>回收站</a>
+      <a href="{% url 'events' %}" {% if section == 'events' %}aria-current="page"{% endif %}>操作记录</a>
+      {% if request.user.is_staff %}<a href="{% url 'operations:index' %}">运维后台</a>{% endif %}
+    </nav>
+    <div class="account">
+      <span class="account-name" title="{{ request.user.username }}">{{ request.user.username }}</span>
+      <form action="{% url 'logout' %}" method="post">{% csrf_token %}<button class="text-button" type="submit">退出</button></form>
+    </div>
+  </aside>
+  <div class="workspace-body">
+    <main class="main" id="main">
+      {% include 'drive/messages.html' %}
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+{% endblock %}
