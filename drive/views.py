@@ -91,6 +91,42 @@ def download(request, file_id):
 
 
 @login_required
+@require_GET
+def trash(request):
+    files = StoredFile.objects.filter(owner=request.user, status=FileStatus.TRASHED)
+    paginator = Paginator(files.select_related("trashed_from").order_by("-trashed_at", "pk"), 25)
+    return render(request, "drive/trash.html", {"page_obj": paginator.get_page(request.GET.get("page"))})
+
+
+@login_required
+@require_POST
+def send_to_trash(request, file_id):
+    folder_id = services.trash_file(request, file_id)
+    messages.success(request, "文件已移入回收站。")
+    return redirect("drive:folder", folder_id=folder_id)
+
+
+@login_required
+@require_POST
+def restore(request, file_id):
+    try:
+        folder_id = services.restore_file(request, file_id)
+    except ValidationError as exc:
+        messages.error(request, exc.messages[0])
+        return redirect("drive:trash")
+    messages.success(request, "文件已恢复。")
+    return redirect("drive:folder", folder_id=folder_id)
+
+
+@login_required
+@require_POST
+def purge(request, file_id):
+    services.delete_file(request, file_id, from_trash=True)
+    messages.success(request, "文件已从回收站移除。")
+    return redirect("drive:trash")
+
+
+@login_required
 @require_POST
 def delete(request, file_id):
     folder_id = services.delete_file(request, file_id)

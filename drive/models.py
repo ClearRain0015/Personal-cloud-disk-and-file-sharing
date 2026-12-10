@@ -38,6 +38,7 @@ class DriveSpace(models.Model):
 
 class FileStatus(models.TextChoices):
     READY = "ready", "可用"
+    TRASHED = "trashed", "回收站"
     PENDING_DELETE = "pending", "待清理"
     DELETED = "deleted", "已删除"
 
@@ -46,6 +47,9 @@ class StoredFile(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     folder = models.ForeignKey(Folder, null=True, on_delete=models.PROTECT, related_name="files")
+    trashed_from = models.ForeignKey(Folder, null=True, on_delete=models.SET_NULL, related_name="+")
+    trashed_at = models.DateTimeField(null=True)
+    share_version = models.PositiveBigIntegerField(default=0)
     display_name = models.CharField(max_length=180)
     name_key = models.CharField(max_length=64, null=True)
     storage_key = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
@@ -60,13 +64,18 @@ class StoredFile(models.Model):
             models.UniqueConstraint(fields=["folder", "name_key"], name="unique_file_name_in_folder"),
             models.CheckConstraint(
                 condition=(
-                    Q(status=FileStatus.READY, folder__isnull=False, name_key__isnull=False)
+                    Q(status=FileStatus.READY, folder__isnull=False, name_key__isnull=False,
+                      trashed_at__isnull=True, trashed_from__isnull=True)
+                    | Q(status=FileStatus.TRASHED, folder__isnull=True, name_key__isnull=True,
+                        trashed_at__isnull=False)
                     | Q(status__in=[FileStatus.PENDING_DELETE, FileStatus.DELETED],
-                        folder__isnull=True, name_key__isnull=True)
+                        folder__isnull=True, name_key__isnull=True, trashed_at__isnull=True,
+                        trashed_from__isnull=True)
                 ),
                 name="drive_file_fields_match_status",
             ),
         ]
         indexes = [
             models.Index(fields=["owner", "status", "created_at"], name="drive_file_owner_status_idx"),
+            models.Index(fields=["owner", "status", "trashed_at"], name="drive_file_trashed_idx"),
         ]

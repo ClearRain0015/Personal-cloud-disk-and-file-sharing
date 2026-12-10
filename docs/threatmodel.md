@@ -32,8 +32,8 @@
 | T07 | I 信息泄露 · B1/B2/B3 · 高 3×3 | 共享凭据经代理日志、应用日志、引用页或数据库暴露 | SR07 高熵令牌只存摘要，密码仅存哈希。共享令牌经 URL 片段与 POST 传递，避开请求路径。代理与应用不记录请求体，Django 错误报告过滤敏感字段，共享响应禁止缓存，浏览器仅在同源请求中发送来源 | `sharing/services.py`、`sharing/views.py`、`config/settings/prod.py`、`deploy/` | S08 |
 | T08 | I 信息泄露 · B4/B5 · 高 2×3 | 私有文件或配置被公开静态资源路由或运维误配暴露 | SR08 分离存储与公开目录，限制文件和环境配置权限，关闭生产 DEBUG，设置精确主机名单和数据库接入范围 | `drive/storage.py`、`config/settings/prod.py`、`deploy/` | S09、S14 |
 | T09 | D 拒绝服务 · B1/B4 · 高 3×3 | 超大或大量上传占满缓冲区或正式存储 | SR09 请求大小限制、分块上限、格式像素限制、锁内核验配额、清理暂存和孤儿文件 | `deploy/nginx/`、`drive/validators.py`、`drive/services.py`、drive/management/commands/maintain_cloud_drive.py | S06、S10 |
-| T10 | E 权限提升 · B1/B3 · 高 3×3 | 普通账号访问他人文件、目标目录或系统审计页 | SR10 每次按当前用户限定对象查询，源与目标目录均校验，管理入口需独立权限 | `drive/services.py`、`sharing/services.py`、`audit/views.py` | S11 |
-| T11 | E 权限提升 · B1/B3 · 高 3×3 | 访客以旧授权访问已撤销或超限链接，或并发突破下载上限 | SR11 每次校验访客授权、文件状态、权限、时效及撤销，原件计数在 MySQL 锁内提交 | `sharing/services.py`、`sharing/views.py` | S12、F21–F23 |
+| T10 | E 权限提升 · B1/B3 · 高 3×3 | 普通账号访问他人文件、目标目录或系统审计页 | SR10 每次按当前用户限定对象查询，校验源目录、目标目录与回收站归属，指定链接复核当前账号，运维入口按角色授权 | `drive/services.py`、`sharing/services.py`、`audit/views.py` | S11 |
+| T11 | E 权限提升 · B1/B3 · 高 3×3 | 访客以旧授权访问已撤销或超限链接，或并发突破下载上限 | SR11 每次校验访客授权、文件状态、分享版本、权限、时效及撤销，原件计数在 MySQL 锁内提交 | `sharing/services.py`、`sharing/views.py` | S12、F21–F23 |
 | T12 | E 权限提升 · B6 · 高 2×3 | 文件名、资料或预览被浏览器解释成活动内容 | SR12 模板转义，预览只用转义文本及重编码图像，其余下载为附件，启用 `nosniff` | `templates/`、`drive/storage.py`、`sharing/views.py`、`config/settings/base.py` | S15 |
 
 ## 安全测试验收项
@@ -64,7 +64,7 @@
 | S03、S04 | drive.views.browse、Django 表单与 CSRF middleware | SharingTests 的标点搜索、分享交换 CSRF 检查，AccountTests 的资料更新 CSRF 检查 |
 | S05、S06、S09、S10 | drive.validators、drive.storage、drive.upload_handlers、drive.services.upload_file 和 finish_delete | DriveTests 的名称、格式、上传大小、私有路径、配额与清理测试，QuotaConcurrencyTests |
 | S07、S11、S13 | audit.services.client_ip 和 record、drive.services.owned_file 和 owned_folder、sharing.views.access_log | AccountTests 的审计权限、代理来源测试，DriveTests 的文件归属和跨用户移动测试，SharingTests 的访问历史测试 |
-| S08、S12 | sharing.services.enter、session_link 和 open_shared_file，config.middleware.ContentPolicyMiddleware | SharingTests 的摘要、过期、撤销、Session、查看权限测试，DownloadConcurrencyTests |
+| S08、S12 | sharing.services.enter、session_link 和 open_shared_file，config.middleware.ContentPolicyMiddleware | SharingTests 的摘要、过期、撤销、Session、查看权限测试，DownloadConcurrencyTests，以及 RecipientSharingTests 的指定账号及旧链接恢复测试 |
 | S14 | config.settings.prod、deploy/nginx 和 deploy/systemd | Django 生产检查及 Ubuntu 配置验收 |
 | S15 | sharing.views.preview、templates/sharing/text_preview.html、drive.services.attachment | SharingTests 的文本转义与图像重编码，DriveTests 的附件及 nosniff 测试 |
 

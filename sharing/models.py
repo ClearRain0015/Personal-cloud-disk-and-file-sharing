@@ -23,6 +23,11 @@ class ShareAction(models.TextChoices):
 class ShareLink(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     file = models.ForeignKey("drive.StoredFile", on_delete=models.PROTECT, related_name="shares")
+    file_share_version = models.PositiveBigIntegerField(default=0)
+    recipient = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
+        related_name="received_share_links",
+    )
     token_hash = models.CharField(max_length=64, unique=True)
     password_hash = models.CharField(max_length=128, blank=True)
     permission = models.CharField(max_length=8, choices=SharePermission.choices)
@@ -47,8 +52,15 @@ class ShareLink(models.Model):
             ),
         ]
 
+    @property
+    def file_is_shareable(self):
+        return (
+            self.file.status == FileStatus.READY
+            and self.file.share_version == self.file_share_version
+        )
+
     def active_at(self, now):
-        return self.file.status == FileStatus.READY and self.revoked_at is None and now < self.expires_at
+        return self.file_is_shareable and self.revoked_at is None and now < self.expires_at
 
 
 class ShareAccessLog(models.Model):

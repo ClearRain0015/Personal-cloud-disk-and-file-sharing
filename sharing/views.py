@@ -3,6 +3,7 @@ from io import BytesIO, TextIOWrapper
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.http import HttpResponse
@@ -33,6 +34,8 @@ def share_page(action=ShareAction.OPEN):
         def wrapped(request, *args, **kwargs):
             try:
                 return view(request, *args, **kwargs)
+            except services.ShareLoginRequired as exc:
+                return redirect_to_login(reverse("sharing:detail", args=[exc.share_id]))
             except services.ShareDenied as exc:
                 if exc.link:
                     services.log_access(request, exc.link, action, Result.DENIED)
@@ -49,7 +52,7 @@ def share_page(action=ShareAction.OPEN):
 @require_http_methods(["GET", "POST"])
 def create(request, file_id):
     stored = drive.owned_file(request.user, file_id)
-    form = ShareForm(request.POST if request.method == "POST" else None)
+    form = ShareForm(request.POST if request.method == "POST" else None, owner=request.user)
     if request.method == "POST" and form.is_valid():
         try:
             share, token = services.create_link(request, file_id, **form.cleaned_data)
@@ -64,7 +67,7 @@ def create(request, file_id):
 @never_cache
 @require_GET
 def history(request):
-    shares = ShareLink.objects.filter(file__owner=request.user).select_related("file")
+    shares = ShareLink.objects.filter(file__owner=request.user).select_related("file", "recipient")
     paginator = Paginator(shares.order_by("-created_at", "-pk"), 25)
     return render(request, "sharing/history.html", {
         "page_obj": paginator.get_page(request.GET.get("page")), "now": now(),

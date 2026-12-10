@@ -30,20 +30,28 @@ class ShareDenied(Exception):
         self.status = status
 
 
+class ShareLoginRequired(Exception):
+    def __init__(self, share_id):
+        self.share_id = share_id
+
+
 def token_digest(token):
     return hashlib.sha256(token.encode("ascii")).hexdigest()
 
 
 @transaction.atomic
-def create_link(request, file_id, *, permission, expires_hours, password, max_downloads):
+def create_link(request, file_id, *, permission, expires_hours, password, max_downloads,
+                recipient=None):
     stored = drive.owned_file(request.user, file_id, lock=True)
+    if recipient is not None and (recipient.pk == request.user.pk or not recipient.is_active):
+        raise ValidationError("请填写可用的其他账号。")
     if permission == SharePermission.VIEW and stored.detected_type not in PREVIEW_TYPES:
         raise ValidationError("此文件格式暂不支持仅查看。")
     token = secrets.token_urlsafe(32)
     share = ShareLink.objects.create(
         file=stored, permission=permission, expires_at=timezone.now() + timedelta(hours=expires_hours),
         password_hash=make_password(password) if password else "", max_downloads=max_downloads,
-        token_hash=token_digest(token),
+        token_hash=token_digest(token), recipient=recipient, file_share_version=stored.share_version,
     )
     record(request, Event.SHARE_CREATE, object_type="share", object_id=share.pk)
     return share, token
@@ -95,9 +103,20 @@ def enter(request, token):
         raise ShareDenied()
     link = ShareLink.objects.filter(token_hash=token_digest(token)).select_related("file").first()
     _validate_link(link)
+    if request.user.is_authenticated:
+        _require_recipient(request, link)
     _remember(request, link, granted=not link.password_hash)
     log_access(request, link, ShareAction.OPEN)
     return link
+
+
+def _require_recipient(request, link):
+    if link.recipient_id is None:
+        return
+    if not request.user.is_authenticated:
+        raise ShareLoginRequired(link.pk)
+    if request.user.pk != link.recipient_id:
+        raise ShareDenied("该链接仅对指定账号开放。", link=link, status=403)
 
 
 def session_link(request, share_id, *, require_grant, lock=False):
@@ -109,6 +128,7 @@ def session_link(request, share_id, *, require_grant, lock=False):
     _validate_link(link)
     if entry["expires"] <= timezone.now().timestamp():
         raise ShareDenied("请重新打开分享链接。", link=link)
+    _require_recipient(request, link)
     if require_grant and not entry["granted"]:
         raise ShareDenied("请输入提取密码。", link=link, status=403)
     return link, entry["granted"]

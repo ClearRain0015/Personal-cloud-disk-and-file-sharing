@@ -1,4 +1,5 @@
 from django import forms
+from django.contrib.auth import get_user_model
 
 from .models import SharePermission
 
@@ -11,6 +12,23 @@ class ShareForm(forms.Form):
                                min_length=6, max_length=128, required=False)
     max_downloads = forms.IntegerField(label="下载次数上限", min_value=1, max_value=1_000_000,
                                        required=False, help_text="留空表示不限次。")
+
+    recipient = forms.CharField(label="指定接收账号", max_length=150, required=False,
+                                help_text="填写用户名。留空时开放给持有链接的访客。")
+
+    def __init__(self, *args, owner=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.owner = owner
+
+    def clean_recipient(self):
+        username = self.cleaned_data["recipient"]
+        if not username:
+            return None
+        accounts = get_user_model().objects.filter(username=username, is_active=True)
+        recipient = accounts.exclude(pk=self.owner.pk).first() if self.owner else accounts.first()
+        if recipient is None:
+            raise forms.ValidationError("请填写可用的其他账号。")
+        return recipient
 
     def clean(self):
         cleaned = super().clean()

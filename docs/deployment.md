@@ -70,7 +70,7 @@ sudo systemd-run --wait --pipe --uid=cloud-drive \
   /opt/cloud-drive/.venv/bin/python manage.py check --deploy
 ~~~
 
-首次部署可用相同 EnvironmentFile 执行 manage.py createsuperuser 创建审计管理员。日常可通过 Django ORM 给指定账号授予 audit.view_auditlog 权限。审计页为 /audit/。
+首次部署可用相同 EnvironmentFile 执行 manage.py createsuperuser 创建运维超级用户。运维后台为 /ops/，账号管理限超级用户，审计查看需要 audit.view_auditlog 权限。系统审计页为 /audit/。
 
 ## 4. 启动 Gunicorn 与 Nginx
 

@@ -6,6 +6,7 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.http import FileResponse
+from django.utils import timezone
 
 from audit.middleware import ResourceUnavailable
 from audit.models import Event
@@ -37,6 +38,13 @@ def ensure_space(owner):
         )
 
 
+def _lock_space(owner):
+    space = DriveSpace.objects.select_for_update().filter(owner=owner).first()
+    if space is None:
+        raise ResourceUnavailable("找不到该网盘。")
+    return space
+
+
 def owned_folder(owner, folder_id):
     folder = Folder.objects.filter(id=folder_id, owner=owner).first()
     if folder is None:
@@ -44,9 +52,9 @@ def owned_folder(owner, folder_id):
     return folder
 
 
-def owned_file(owner, file_id, *, lock=False):
+def owned_file(owner, file_id, *, lock=False, status=FileStatus.READY):
     files = StoredFile.objects.select_for_update() if lock else StoredFile.objects
-    stored = files.filter(id=file_id, owner=owner, status=FileStatus.READY).first()
+    stored = files.filter(id=file_id, owner=owner, status=status).first()
     if stored is None:
         raise ResourceUnavailable("找不到该文件。")
     return stored
@@ -56,7 +64,7 @@ def owned_file(owner, file_id, *, lock=False):
 def create_folder(request, folder_id, value):
     owner = request.user
     name, key = file_name(value)
-    DriveSpace.objects.select_for_update().get(owner=owner)
+    _lock_space(owner)
     parent = owned_folder(owner, folder_id)
     if parent.children.filter(name_key=key).exists():
         raise ValidationError("此处已有同名文件夹。")
@@ -68,7 +76,7 @@ def create_folder(request, folder_id, value):
 @transaction.atomic
 def delete_folder(request, folder_id):
     owner = request.user
-    space = DriveSpace.objects.select_for_update().get(owner=owner)
+    space = _lock_space(owner)
     folder = owned_folder(owner, folder_id)
     if folder.pk == space.root_folder_id or folder.children.exists() or folder.files.exists():
         raise ValidationError("请选择一个空的子文件夹。")
@@ -90,7 +98,7 @@ def upload_file(request, folder_id, upload):
         ready_to_commit = False
         try:
             with transaction.atomic(durable=True):
-                space = DriveSpace.objects.select_for_update().get(owner=owner)
+                space = _lock_space(owner)
                 folder = owned_folder(owner, folder_id)
                 if space.used_bytes + size > space.quota_bytes:
                     raise ValidationError("网盘可用空间不足。")
@@ -119,7 +127,7 @@ def upload_file(request, folder_id, upload):
 def rename_file(request, file_id, value):
     owner = request.user
     name, key = file_name(value)
-    DriveSpace.objects.select_for_update().get(owner=owner)
+    _lock_space(owner)
     stored = owned_file(owner, file_id, lock=True)
     if expected_type(name) != stored.detected_type:
         raise ValidationError("请保留与文件格式对应的扩展名。")
@@ -135,7 +143,7 @@ def rename_file(request, file_id, value):
 @transaction.atomic
 def move_file(request, file_id, folder_id):
     owner = request.user
-    DriveSpace.objects.select_for_update().get(owner=owner)
+    _lock_space(owner)
     stored = owned_file(owner, file_id, lock=True)
     folder = owned_folder(owner, folder_id)
     if folder.files.filter(name_key=stored.name_key).exclude(pk=file_id).exists():
@@ -146,17 +154,63 @@ def move_file(request, file_id, folder_id):
     return stored
 
 
-def delete_file(request, file_id):
+@transaction.atomic
+def trash_file(request, file_id):
     owner = request.user
+    _lock_space(owner)
+    stored = owned_file(owner, file_id, lock=True)
+    previous_folder = stored.folder_id
+    stored.status = FileStatus.TRASHED
+    stored.trashed_from_id = previous_folder
+    stored.trashed_at = timezone.now()
+    stored.folder = None
+    stored.name_key = None
+    stored.share_version += 1
+    stored.save(update_fields=[
+        "status", "trashed_from", "trashed_at", "folder", "name_key", "share_version", "updated_at",
+    ])
+    record(request, Event.FILE_TRASH, object_type="file", object_id=file_id)
+    return previous_folder
+
+
+@transaction.atomic
+def restore_file(request, file_id):
+    owner = request.user
+    space = _lock_space(owner)
+    stored = owned_file(owner, file_id, lock=True, status=FileStatus.TRASHED)
+    folder_id = stored.trashed_from_id or space.root_folder_id
+    folder = owned_folder(owner, folder_id)
+    _, key = file_name(stored.display_name)
+    if folder.files.filter(name_key=key).exists():
+        raise ValidationError("目标文件夹已有同名文件。")
+    if not storage.object_path(stored.storage_key).is_file():
+        raise ValidationError("文件暂不可用。")
+
+    stored.status = FileStatus.READY
+    stored.folder = folder
+    stored.name_key = key
+    stored.trashed_from = None
+    stored.trashed_at = None
+    stored.save(update_fields=["status", "folder", "name_key", "trashed_from", "trashed_at", "updated_at"])
+    record(request, Event.FILE_RESTORE, object_type="file", object_id=file_id)
+    return folder_id
+
+
+def delete_file(request, file_id, *, from_trash=False):
+    owner = request.user
+    status = FileStatus.TRASHED if from_trash else FileStatus.READY
+    event = Event.FILE_PURGE if from_trash else Event.FILE_DELETE
     with transaction.atomic(durable=True):
-        DriveSpace.objects.select_for_update().get(owner=owner)
-        stored = owned_file(owner, file_id, lock=True)
+        _lock_space(owner)
+        stored = owned_file(owner, file_id, lock=True, status=status)
         previous_folder = stored.folder_id
         stored.status = FileStatus.PENDING_DELETE
         stored.folder = None
         stored.name_key = None
-        stored.save(update_fields=["status", "folder", "name_key", "updated_at"])
-        record(request, Event.FILE_DELETE, object_type="file", object_id=file_id)
+        stored.trashed_from = None
+        stored.trashed_at = None
+        stored.save(update_fields=["status", "folder", "name_key", "trashed_from", "trashed_at", "updated_at"])
+        record(request, event, object_type="file", object_id=file_id)
 
     try:
         finish_delete(owner.pk, file_id)

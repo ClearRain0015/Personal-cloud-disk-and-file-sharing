@@ -3,15 +3,16 @@
 {% block content %}
 <h1>分享记录</h1>
 <div class="table-frame"><table>
-  <thead><tr><th scope="col">文件</th><th scope="col">权限</th><th scope="col">到期时间</th><th scope="col">下载</th><th scope="col">状态</th><th scope="col">操作</th></tr></thead>
+  <thead><tr><th scope="col">文件</th><th scope="col">权限</th><th scope="col">接收账号</th><th scope="col">到期时间</th><th scope="col">下载</th><th scope="col">状态</th><th scope="col">操作</th></tr></thead>
   <tbody>
   {% for share in page_obj %}
     <tr>
       <td class="file-name">{{ share.file.display_name }}</td>
       <td>{{ share.get_permission_display }}</td>
+      <td>{{ share.recipient.username|default:"持有链接的访客" }}</td>
       <td class="nowrap">{{ share.expires_at|date:"Y-m-d H:i" }}</td>
       <td class="nowrap">{{ share.download_count }} / {{ share.max_downloads|default:"不限" }}</td>
-      <td class="nowrap">{% if share.revoked_at %}已撤销{% elif share.file.status != "ready" %}文件已删除{% elif share.expires_at <= now %}已过期{% else %}有效{% endif %}</td>
+      <td class="nowrap">{% if share.revoked_at %}已撤销{% elif share.file.status == 'trashed' %}文件在回收站{% elif not share.file_is_shareable %}已失效{% elif share.expires_at <= now %}已过期{% else %}有效{% endif %}</td>
       <td>
         <a href="{% url 'sharing:access_log' share.pk %}">访问记录</a>
         {% if not share.revoked_at %}
@@ -22,7 +23,7 @@
       </td>
     </tr>
   {% empty %}
-    <tr><td colspan="6" class="empty">还没有分享记录。可在文件列表中创建分享。</td></tr>
+    <tr><td colspan="7" class="empty">还没有分享记录。可在文件列表中创建分享。</td></tr>
   {% endfor %}
   </tbody>
 </table></div>

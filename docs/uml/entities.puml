@@ -25,6 +25,9 @@ entity StoredFile {
   * id : UUID
   * owner_id : FK
   folder_id : FK, nullable
+  trashed_from_id : FK, nullable
+  trashed_at : nullable
+  * share_version
   * display_name
   name_key : nullable
   * storage_key : unique
@@ -35,6 +38,8 @@ entity StoredFile {
 entity ShareLink {
   * id : UUID
   * file_id : FK
+  recipient_id : FK, nullable
+  * file_share_version
   * token_hash : unique
   password_hash : nullable
   * permission
@@ -75,6 +80,8 @@ User ||--o{ StoredFile : 拥有
 Folder ||--o| DriveSpace : 登记为根
 Folder |o--o{ Folder : 父目录
 Folder |o--o{ StoredFile : 存放
+Folder |o--o{ StoredFile : 回收前位置
+User |o--o{ ShareLink : 指定接收者
 StoredFile ||--o{ ShareLink : 分享
 ShareLink ||--o{ ShareAccessLog : 产生
 User |o--o{ ShareAccessLog : 访问者

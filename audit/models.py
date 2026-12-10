@@ -13,6 +13,11 @@ class Event(models.TextChoices):
     FILE_UPLOAD = "file_upload", "上传文件"
     FILE_DOWNLOAD = "file_download", "下载文件"
     FILE_DELETE = "file_delete", "删除文件"
+    FILE_TRASH = "file_trash", "移入回收站"
+    FILE_RESTORE = "file_restore", "恢复文件"
+    FILE_PURGE = "file_purge", "永久删除"
+    ADMIN_USER_CREATE = "admin_user_create", "管理员创建账号"
+    ADMIN_USER_UPDATE = "admin_user_update", "管理员更新账号"
     FILE_RENAME = "file_rename", "重命名文件"
     FILE_MOVE = "file_move", "移动文件"
     SHARE_CREATE = "share_create", "创建分享"
@@ -38,5 +43,8 @@ class AuditLog(models.Model):
 
     class Meta:
         ordering = ["-created_at", "-pk"]
-        indexes = [models.Index(fields=["event", "created_at"], name="audit_event_created_idx")]
+        indexes = [
+            models.Index(fields=["event", "created_at"], name="audit_event_created_idx"),
+            models.Index(fields=["actor", "created_at"], name="audit_actor_created_idx"),
+        ]
         default_permissions = ("view",)
