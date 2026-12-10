@@ -1,0 +1,26 @@
+@startuml
+title 滥用用例及防御
+left to right direction
+actor "公网访问者" as External
+actor "普通账号 / 共享访客" as User
+rectangle "风险场景" {
+  usecase "猜测账号或提取密码" as Guess
+  usecase "访问他人文件" as Cross
+  usecase "提交异常文件" as Upload
+  usecase "继续访问失效链接或突破次数" as Share
+}
+rectangle "防御控制" {
+  usecase "认证、分维度限速" as Rate
+  usecase "服务端所有权和角色校验" as Ownership
+  usecase "内容、配额和私有存储校验" as Store
+  usecase "复核共享授权与事务计数" as Limit
+}
+External --> Guess
+User --> Cross
+User --> Upload
+User --> Share
+Rate ..> Guess : <<mitigates>>
+Ownership ..> Cross : <<mitigates>>
+Store ..> Upload : <<mitigates>>
+Limit ..> Share : <<mitigates>>
+@enduml

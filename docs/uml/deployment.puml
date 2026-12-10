@@ -1,0 +1,18 @@
+@startuml
+title Ubuntu 生产部署
+node "浏览器" as Browser
+node "Ubuntu 服务器" as Server {
+  node "Nginx" as Proxy
+  node "systemd / Gunicorn" as Gunicorn {
+    artifact "Django WSGI" as App
+  }
+  database "MySQL 8.4" as DB
+  folder "STATIC_ROOT" as Static
+  folder "PRIVATE_STORAGE_ROOT" as Private
+}
+Browser --> Proxy : 公网 HTTPS
+Proxy --> Gunicorn : Unix socket
+Proxy --> Static : 静态资源
+App --> DB : 本地连接 / Django ORM
+App --> Private : 服务账号目录权限
+@enduml

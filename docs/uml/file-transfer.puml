@@ -1,0 +1,25 @@
+@startuml
+title 所有者上传与下载
+actor "所有者" as User
+participant "Nginx" as Proxy
+participant "drive" as Drive
+database "MySQL" as DB
+participant "私有存储" as Files
+== 上传 ==
+User -> Proxy : 上传文件
+Proxy -> Drive : 请求体通过代理限制
+Drive -> Drive : 认证、CSRF 及归属校验
+Drive -> Files : 限制实收字节并分块暂存
+Drive -> Drive : 识别格式与校验名称
+Drive -> DB : 锁定空间并复查目标与配额
+Drive -> Files : 移入正式目录
+Drive -> DB : 提交元数据、配额及审计
+Drive --> User : 上传成功（经 Nginx）
+== 下载 ==
+User -> Proxy : 请求本人文件
+Proxy -> Drive : 转发下载请求
+Drive -> DB : 按所有者查找可用文件
+Drive -> Files : 按随机键打开
+Drive -> DB : 记录下载审计
+Drive --> User : 流式附件（经 Nginx）
+@enduml

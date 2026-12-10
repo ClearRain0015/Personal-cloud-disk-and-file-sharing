@@ -1,0 +1,28 @@
+@startuml
+title 系统用例
+left to right direction
+actor "注册用户 / 所有者" as Owner
+actor "共享访客" as Guest
+actor "审计管理员" as Auditor
+rectangle "个人网盘与可控文件共享系统" {
+  usecase "注册、登录与管理资料" as Account
+  usecase "管理文件和文件夹" as Drive
+  usecase "搜索与查看容量" as Search
+  usecase "创建及撤销共享" as Share
+  usecase "查询自己的共享记录" as History
+  usecase "打开共享并验证规则" as Access
+  usecase "预览受支持的文件" as Preview
+  usecase "下载经授权的原件" as Download
+  usecase "查看系统审计" as Audit
+}
+Owner --> Account
+Owner --> Drive
+Owner --> Search
+Owner --> Share
+Owner --> History
+Guest --> Preview
+Guest --> Download
+Preview ..> Access : <<include>>
+Download ..> Access : <<include>>
+Auditor --> Audit
+@enduml

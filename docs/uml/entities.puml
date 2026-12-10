@@ -1,0 +1,82 @@
+@startuml
+title 核心实体关系
+hide circle
+skinparam linetype ortho
+entity User {
+  * id : PK
+  --
+  * username : unique
+  * password : Django hash
+}
+entity DriveSpace {
+  * owner_id : PK, FK
+  * root_folder_id : unique FK
+  * quota_bytes
+  * used_bytes
+}
+entity Folder {
+  * id : UUID
+  * owner_id : FK
+  parent_id : FK, nullable
+  * name
+  * name_key
+}
+entity StoredFile {
+  * id : UUID
+  * owner_id : FK
+  folder_id : FK, nullable
+  * display_name
+  name_key : nullable
+  * storage_key : unique
+  * detected_type
+  * size_bytes
+  * status
+}
+entity ShareLink {
+  * id : UUID
+  * file_id : FK
+  * token_hash : unique
+  password_hash : nullable
+  * permission
+  * expires_at
+  revoked_at : nullable
+  max_downloads : nullable
+  * download_count
+}
+entity ShareAccessLog {
+  * id : PK
+  * share_id : FK
+  user_id : FK, nullable
+  ip
+  * action
+  * result
+  * created_at
+}
+entity AuditLog {
+  * id : PK
+  actor_id : FK, nullable
+  ip
+  * action
+  object_type
+  object_id
+  * result
+  * created_at
+}
+entity AttemptBucket {
+  * id : PK
+  * scope
+  * subject_digest
+  * window_start
+  * count
+}
+User ||--o| DriveSpace : 拥有
+User ||--o{ Folder : 拥有
+User ||--o{ StoredFile : 拥有
+Folder ||--o| DriveSpace : 登记为根
+Folder |o--o{ Folder : 父目录
+Folder |o--o{ StoredFile : 存放
+StoredFile ||--o{ ShareLink : 分享
+ShareLink ||--o{ ShareAccessLog : 产生
+User |o--o{ ShareAccessLog : 访问者
+User |o--o{ AuditLog : 操作者
+@enduml

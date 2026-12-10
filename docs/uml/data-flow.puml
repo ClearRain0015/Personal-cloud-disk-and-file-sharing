@@ -1,0 +1,34 @@
+@startuml
+title 数据流图与信任边界
+left to right direction
+rectangle "所有者 / 共享访客" as Browser
+rectangle "审计管理员" as Auditor
+rectangle "运维人员" as Ops
+
+rectangle "公网入口" {
+  rectangle "Nginx / HTTPS" as Proxy
+}
+rectangle "应用运行环境" {
+  rectangle "Django 认证、授权及业务服务" as App
+  rectangle "环境变量 / 服务配置" as Secrets
+}
+rectangle "数据区" {
+  database "MySQL\n用户、会话、元数据、规则、审计" as DB
+  folder "私有文件\n暂存区和正式区" as Files
+}
+folder "应用静态资源" as Static
+
+Browser --> Proxy : B1 凭据、共享表单、上传
+Auditor --> Proxy : B1 审计查询
+Proxy --> Browser : B1 / B6 受控预览与附件
+Proxy --> Auditor : B1 / B6 审计结果
+Proxy --> App : B2 过滤后的代理请求
+App --> Proxy : B2 业务响应
+Proxy --> Static : 读取公开资源
+App <--> DB : B3 ORM 数据、事务和审计
+App <--> Files : B4 受控写入及读取
+Ops --> Secrets : B5 受限配置与发布
+Ops --> DB : B5 迁移与备份
+Ops --> Files : B5 备份与恢复
+Secrets --> App : 进程配置
+@enduml

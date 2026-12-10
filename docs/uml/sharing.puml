@@ -1,0 +1,40 @@
+@startuml
+title 分享创建、访问及原件下载
+actor "所有者" as Owner
+actor "访客" as Visitor
+participant "sharing" as Share
+participant "drive" as Drive
+database "MySQL / Session" as DB
+
+Owner -> Share : 提交共享设置
+Share -> Drive : 检查文件及归属
+Share -> DB : 记录规则、令牌摘要和审计
+Share --> Owner : 一次性显示链接
+Visitor -> Share : GET 固定分享入口
+Share --> Visitor : 返回表单和同源脚本
+Visitor -> Visitor : 读取 URL 片段并清理地址栏
+Visitor -> Share : POST 令牌及 CSRF 凭证
+Share -> DB : 校验摘要并保存持有证明
+Share --> Visitor : 跳转至共享页面
+alt 需要提取密码
+  Visitor -> Share : 提交密码及 CSRF 凭证
+  Share -> DB : 限速、校验并写入会话授权
+else 无提取密码
+  Share -> DB : 将持有证明转换为会话授权
+end
+alt 受控预览
+  Visitor -> Share : 请求预览
+  Share -> DB : 复核会话及当前共享规则
+  Share -> Drive : 读取并生成受控内容
+  Share -> DB : 写入访问记录
+  Share --> Visitor : 受控预览
+else 原件下载
+  Visitor -> Share : POST 下载及 CSRF 凭证
+  Share -> DB : 锁定文件与链接，复核权限和次数
+  Share -> Drive : 打开原件
+  Share -> DB : 增加计数并提交访问记录
+  Share --> Visitor : 流式附件
+end
+Owner -> Share : 撤销链接
+Share -> DB : 提交撤销及审计
+@enduml
