@@ -59,3 +59,31 @@ tbody tr:last-child td { border-bottom: 0; }
   .header-content { align-items: flex-start; flex-direction: column; }
   .main { padding-top: 1.3rem; }
 }
+
+.drive-layout { display: grid; grid-template-columns: minmax(11rem, 15rem) minmax(0, 1fr); gap: 1.7rem; align-items: start; }
+.usage h2 { font-size: 1rem; }
+.usage p { margin: .3rem 0 .65rem; }
+.usage progress { width: 100%; height: .75rem; accent-color: var(--blue); display: block; }
+.breadcrumbs, .drive-tools { display: flex; align-items: center; flex-wrap: wrap; gap: .55rem .8rem; margin-bottom: .9rem; }
+.breadcrumbs { color: var(--muted); font-size: .91rem; }
+.drive-tools { margin-bottom: 1.2rem; }
+.search { display: flex; gap: .4rem; flex: 1 1 15rem; }
+.search input { min-width: 0; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.tool { position: relative; }
+.tool > form { position: absolute; z-index: 2; min-width: 16rem; right: 0; margin-top: .35rem; padding: .9rem; background: var(--paper); border: 1px solid var(--line); border-radius: .4rem; }
+.tool input { margin-bottom: .6rem; }
+summary { cursor: pointer; }
+summary.button { list-style: none; }
+.file-actions { display: grid; gap: .15rem; margin-top: .35rem; }
+.file-name { min-width: 9rem; overflow-wrap: anywhere; }
+.file-name small { display: block; color: var(--muted); }
+.nowrap { white-space: nowrap; }
+.folder { font-weight: 600; }
+@media (max-width: 57rem) {
+  .drive-layout { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+  .usage { width: min(100%, 20rem); order: 2; }
+}
+@media (max-width: 38rem) {
+  .tool > form { position: static; }
+}

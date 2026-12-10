@@ -3,7 +3,8 @@ from django.views.generic import RedirectView
 
 
 urlpatterns = [
-    path("", RedirectView.as_view(pattern_name="accounts:profile"), name="home"),
+    path("", RedirectView.as_view(pattern_name="drive:index"), name="home"),
     path("account/", include("accounts.urls")),
     path("audit/", include("audit.urls")),
+    path("drive/", include("drive.urls")),
 ]

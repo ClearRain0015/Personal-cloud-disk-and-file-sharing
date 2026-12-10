@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% load l10n %}
+{% block title %}{{ folder.name }}{% endblock %}
+{% block content %}
+<div class="drive-layout">
+  <aside class="usage panel">
+    <h2>存储空间</h2>
+    <p><strong>{{ space.used_bytes|filesizeformat }}</strong><span class="subtle"> / {{ space.quota_bytes|filesizeformat }}</span></p>
+    <progress aria-label="已使用的存储空间" value="{{ space.used_bytes|unlocalize }}" max="{{ space.quota_bytes|unlocalize }}"></progress>
+  </aside>
+  <section class="file-pane">
+    <nav class="breadcrumbs" aria-label="当前位置">
+      {% for item in trail %}{% if not forloop.first %}<span aria-hidden="true">/</span>{% endif %}
+      {% if forloop.last %}<span aria-current="page">{{ item.name }}</span>{% else %}<a href="{% url 'drive:folder' item.pk %}">{{ item.name }}</a>{% endif %}{% endfor %}
+    </nav>
+    <h1>{% if query %}搜索结果{% else %}{{ folder.name }}{% endif %}</h1>
+    <div class="drive-tools">
+      <form method="get" class="search">
+        <label class="visually-hidden" for="search-query">搜索文件</label>
+        <input type="search" id="search-query" name="q" value="{{ query }}" placeholder="输入文件名" maxlength="120">
+        <button class="button" type="submit">搜索</button>
+      </form>
+      {% if query %}<a href="{% url 'drive:folder' folder.pk %}">清除搜索</a>{% endif %}
+      {% if not query %}
+      <details class="tool">
+        <summary class="button primary">上传文件</summary>
+        <form method="post" action="{% url 'drive:upload' folder.pk %}" enctype="multipart/form-data">
+          {% csrf_token %}<label for="upload-file">选择 JPEG、PNG、TXT 或 PDF</label>
+          <input type="file" id="upload-file" name="file" accept=".jpg,.jpeg,.png,.txt,.pdf" required>
+          <button class="button primary" type="submit">上传</button>
+        </form>
+      </details>
+      <details class="tool">
+        <summary class="button">新建文件夹</summary>
+        <form method="post" action="{% url 'drive:create_folder' folder.pk %}">
+          {% csrf_token %}<label for="folder-name">文件夹名称</label>
+          <input id="folder-name" name="name" maxlength="180" required>
+          <button class="button primary" type="submit">创建</button>
+        </form>
+      </details>
+      {% endif %}
+    </div>
+    <div class="table-frame"><table>
+      <thead><tr><th scope="col">名称</th><th scope="col">大小</th><th scope="col">类型</th><th scope="col">上传时间</th><th scope="col">操作</th></tr></thead>
+      <tbody>
+      {% for child in folder_page %}
+        <tr>
+          <td><a class="folder" href="{% url 'drive:folder' child.pk %}">{{ child.name }}</a></td><td>—</td><td>文件夹</td><td>—</td>
+          <td><details><summary class="plain">管理</summary><form method="post" action="{% url 'drive:delete_folder' child.pk %}">{% csrf_token %}<button class="plain danger" type="submit">删除空文件夹</button></form></details></td>
+        </tr>
+      {% endfor %}
+      {% for file in page_obj %}
+        <tr>
+          <td class="file-name">{{ file.display_name }}{% if query %}<small>{{ file.folder.name }}</small>{% endif %}</td>
+          <td class="nowrap">{{ file.size_bytes|filesizeformat }}</td><td>{{ file.detected_type }}</td><td class="nowrap">{{ file.created_at|date:"Y-m-d H:i" }}</td>
+          <td>
+            <a href="{% url 'drive:download' file.pk %}">下载</a>
+            <details><summary class="plain">更多</summary>
+              <div class="file-actions">
+                <a href="{% url 'drive:rename' file.pk %}">重命名</a>
+                <a href="{% url 'drive:move' file.pk %}">移动</a>
+                <form method="post" action="{% url 'drive:delete' file.pk %}">{% csrf_token %}<button class="plain danger" type="submit">删除文件</button></form>
+              </div>
+            </details>
+          </td>
+        </tr>
+      {% endfor %}
+      {% if not page_obj.object_list and not folder_page.object_list %}
+        <tr><td colspan="5" class="empty">{% if query %}没有匹配的文件。{% else %}文件夹为空，可上传文件或创建子文件夹。{% endif %}</td></tr>
+      {% endif %}
+      </tbody>
+    </table></div>
+    {% if folder_page.has_other_pages %}
+    <nav class="pagination" aria-label="文件夹翻页">
+      {% if folder_page.has_previous %}<a href="{% querystring directories=folder_page.previous_page_number %}">上一页文件夹</a>{% endif %}
+      <span>文件夹 {{ folder_page.number }} / {{ folder_page.paginator.num_pages }}</span>
+      {% if folder_page.has_next %}<a href="{% querystring directories=folder_page.next_page_number %}">下一页文件夹</a>{% endif %}
+    </nav>
+    {% endif %}
+    {% include "pagination.html" %}
+  </section>
+</div>
+{% endblock %}
