@@ -1,0 +1,160 @@
+import hashlib
+import re
+import secrets
+from datetime import timedelta
+
+from django.contrib.auth.hashers import check_password, make_password
+from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.utils import timezone
+
+from audit.middleware import ResourceUnavailable
+from audit.models import Event, Result
+from audit.services import client_ip, record
+from drive import services as drive
+from drive.models import StoredFile
+from drive.validators import PREVIEW_TYPES
+
+from .models import ShareAccessLog, ShareAction, ShareLink, SharePermission
+
+
+SESSION_KEY = "share_access"
+SESSION_LIFETIME = timedelta(minutes=30)
+TOKEN_PATTERN = re.compile(r"[A-Za-z0-9_-]{43}")
+
+
+class ShareDenied(Exception):
+    def __init__(self, message="链接已失效，请向分享者索取新链接。", *, link=None, status=404):
+        super().__init__(message)
+        self.link = link
+        self.status = status
+
+
+def token_digest(token):
+    return hashlib.sha256(token.encode("ascii")).hexdigest()
+
+
+@transaction.atomic
+def create_link(request, file_id, *, permission, expires_hours, password, max_downloads):
+    stored = drive.owned_file(request.user, file_id, lock=True)
+    if permission == SharePermission.VIEW and stored.detected_type not in PREVIEW_TYPES:
+        raise ValidationError("此文件格式暂不支持仅查看。")
+    token = secrets.token_urlsafe(32)
+    share = ShareLink.objects.create(
+        file=stored, permission=permission, expires_at=timezone.now() + timedelta(hours=expires_hours),
+        password_hash=make_password(password) if password else "", max_downloads=max_downloads,
+        token_hash=token_digest(token),
+    )
+    record(request, Event.SHARE_CREATE, object_type="share", object_id=share.pk)
+    return share, token
+
+
+def locked_link(share_id):
+    file_id = ShareLink.objects.filter(pk=share_id).values_list("file_id", flat=True).first()
+    if file_id is None:
+        return None
+    stored = StoredFile.objects.select_for_update().get(pk=file_id)
+    share = ShareLink.objects.select_for_update().get(pk=share_id)
+    share.file = stored
+    return share
+
+
+@transaction.atomic
+def revoke_link(request, share_id):
+    share = locked_link(share_id)
+    if share is None or share.file.owner_id != request.user.pk:
+        raise ResourceUnavailable("找不到该分享。")
+    if share.revoked_at is None:
+        share.revoked_at = timezone.now()
+        share.save(update_fields=["revoked_at"])
+        record(request, Event.SHARE_REVOKE, object_type="share", object_id=share.pk)
+
+
+def _remember(request, share, *, granted):
+    now = timezone.now()
+    entries = {
+        key: value for key, value in request.session.get(SESSION_KEY, {}).items()
+        if value["expires"] > now.timestamp()
+    }
+    key = str(share.pk)
+    entries.pop(key, None)
+    entries[key] = {
+        "expires": min(share.expires_at, now + SESSION_LIFETIME).timestamp(),
+        "granted": granted,
+    }
+    request.session[SESSION_KEY] = dict(list(entries.items())[-20:])
+
+
+def _validate_link(link):
+    if link is None or not link.active_at(timezone.now()):
+        raise ShareDenied(link=link)
+
+
+def enter(request, token):
+    if not TOKEN_PATTERN.fullmatch(token):
+        raise ShareDenied()
+    link = ShareLink.objects.filter(token_hash=token_digest(token)).select_related("file").first()
+    _validate_link(link)
+    _remember(request, link, granted=not link.password_hash)
+    log_access(request, link, ShareAction.OPEN)
+    return link
+
+
+def session_link(request, share_id, *, require_grant, lock=False):
+    entry = request.session.get(SESSION_KEY, {}).get(str(share_id))
+    if entry is None:
+        raise ShareDenied()
+    link = (locked_link(share_id) if lock else
+            ShareLink.objects.filter(pk=share_id).select_related("file").first())
+    _validate_link(link)
+    if entry["expires"] <= timezone.now().timestamp():
+        raise ShareDenied("请重新打开分享链接。", link=link)
+    if require_grant and not entry["granted"]:
+        raise ShareDenied("请输入提取密码。", link=link, status=403)
+    return link, entry["granted"]
+
+
+def unlock(request, link, password):
+    if not check_password(password, link.password_hash):
+        return False
+    _validate_link(link)
+    _remember(request, link, granted=True)
+    log_access(request, link, ShareAction.UNLOCK)
+    return True
+
+
+@transaction.atomic
+def log_access(request, link, action, result=Result.SUCCESS):
+    user = request.user if request.user.is_authenticated else None
+    ShareAccessLog.objects.create(
+        share=link, user=user, action=action, result=result, ip=client_ip(request),
+    )
+    record(request, Event.SHARE_ACCESS, result, object_type="share", object_id=link.pk)
+
+
+def open_shared_file(request, share_id, action):
+    handle = None
+    try:
+        with transaction.atomic(durable=True):
+            link, _ = session_link(request, share_id, require_grant=True, lock=True)
+            if action == ShareAction.DOWNLOAD:
+                if link.permission != SharePermission.DOWNLOAD:
+                    raise ShareDenied("此链接仅允许预览。", link=link, status=403)
+                if link.max_downloads is not None and link.download_count >= link.max_downloads:
+                    raise ShareDenied("此链接的下载次数已用完。", link=link, status=403)
+            elif link.file.detected_type not in PREVIEW_TYPES:
+                raise ShareDenied("此文件格式暂不支持预览。", link=link, status=403)
+
+            try:
+                handle = drive.open_file(link.file)
+            except ResourceUnavailable as exc:
+                raise ShareDenied("文件暂不可用。", link=link) from exc
+            if action == ShareAction.DOWNLOAD:
+                link.download_count += 1
+                link.save(update_fields=["download_count"])
+            log_access(request, link, action)
+        return link.file, handle
+    except Exception:
+        if handle is not None:
+            handle.close()
+        raise

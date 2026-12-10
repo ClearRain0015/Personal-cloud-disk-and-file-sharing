@@ -9,4 +9,7 @@ class ContentPolicyMiddleware:
             "default-src 'self'; object-src 'none'; frame-ancestors 'none'; "
             "base-uri 'none'; form-action 'self'",
         )
+        route = request.resolver_match
+        if route is not None and route.namespace == "sharing":
+            response.headers.setdefault("Cache-Control", "private, no-store")
         return response

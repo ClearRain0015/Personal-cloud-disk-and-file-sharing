@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}分享访问记录{% endblock %}
+{% block content %}
+<a href="{% url 'sharing:history' %}">返回分享记录</a>
+<h1>访问记录</h1>
+<p class="file-name">{{ share.file.display_name }}</p>
+<div class="table-frame"><table>
+  <thead><tr><th scope="col">时间</th><th scope="col">访问者</th><th scope="col">操作</th><th scope="col">结果</th><th scope="col">来源 IP</th></tr></thead>
+  <tbody>
+  {% for entry in page_obj %}
+    <tr><td>{{ entry.created_at|date:"Y-m-d H:i:s" }}</td><td>{{ entry.user.username|default:"访客" }}</td><td>{{ entry.get_action_display }}</td><td>{{ entry.get_result_display }}</td><td>{{ entry.ip|default:"—" }}</td></tr>
+  {% empty %}
+    <tr><td colspan="5" class="empty">暂无访问记录。</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% include "pagination.html" %}
+{% endblock %}

@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}分享已创建{% endblock %}
+{% block content %}
+<section class="panel form-panel">
+  <h1>分享已创建</h1>
+  <p class="file-name">{{ share.file.display_name }}</p>
+  <label for="share-address">复制完整链接</label>
+  <input id="share-address" type="url" readonly value="{{ address }}">
+  <p class="subtle">链接只在此处显示，有效至 {{ share.expires_at|date:"Y-m-d H:i" }}。</p>
+  <a class="button" href="{% url 'sharing:history' %}">查看分享记录</a>
+</section>
+{% endblock %}

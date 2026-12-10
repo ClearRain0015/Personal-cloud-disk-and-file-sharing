@@ -59,6 +59,7 @@
               <div class="file-actions">
                 <a href="{% url 'drive:rename' file.pk %}">重命名</a>
                 <a href="{% url 'drive:move' file.pk %}">移动</a>
+                <a href="{% url 'sharing:create' file.pk %}">创建分享</a>
                 <form method="post" action="{% url 'drive:delete' file.pk %}">{% csrf_token %}<button class="plain danger" type="submit">删除文件</button></form>
               </div>
             </details>

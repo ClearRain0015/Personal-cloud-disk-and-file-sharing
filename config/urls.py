@@ -7,4 +7,5 @@ urlpatterns = [
     path("account/", include("accounts.urls")),
     path("audit/", include("audit.urls")),
     path("drive/", include("drive.urls")),
+    path("share/", include("sharing.urls")),
 ]

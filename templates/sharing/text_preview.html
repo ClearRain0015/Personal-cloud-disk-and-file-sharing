@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}文本预览{% endblock %}
+{% block content %}
+<section class="panel">
+  <h1 class="file-name">{{ name }}</h1>
+  <pre class="text-preview">{{ text }}</pre>
+  {% if truncated %}<p class="subtle">预览仅显示前 16,384 个字符。</p>{% endif %}
+</section>
+{% endblock %}

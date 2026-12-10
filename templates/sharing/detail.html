@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}共享文件{% endblock %}
+{% block content %}
+<section class="panel form-panel">
+{% if not granted %}
+  <h1>输入提取密码</h1>
+  <form method="post" action="{% url 'sharing:unlock' share.pk %}">
+    {% csrf_token %}{{ form.as_p }}
+    <button class="button primary" type="submit">打开共享文件</button>
+  </form>
+{% else %}
+  <h1 class="file-name">{{ share.file.display_name }}</h1>
+  <p class="subtle">{{ share.file.size_bytes|filesizeformat }}，{{ share.get_permission_display }}</p>
+  <p>有效至 {{ share.expires_at|date:"Y-m-d H:i" }}</p>
+  <div class="drive-tools">
+    {% if can_preview %}<a class="button" href="{% url 'sharing:preview' share.pk %}">预览</a>{% endif %}
+    {% if can_download %}
+      {% if downloads_available %}
+        <form method="post" action="{% url 'sharing:download' share.pk %}">
+          {% csrf_token %}<button class="button primary" type="submit">下载原件</button>
+        </form>
+      {% else %}<p>下载次数已用完。</p>{% endif %}
+    {% endif %}
+  </div>
+{% endif %}
+</section>
+{% endblock %}

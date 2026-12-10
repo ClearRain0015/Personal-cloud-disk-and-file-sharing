@@ -87,3 +87,4 @@ summary.button { list-style: none; }
 @media (max-width: 38rem) {
   .tool > form { position: static; }
 }
+.text-preview { white-space: pre-wrap; overflow-wrap: anywhere; }
