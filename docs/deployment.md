@@ -116,6 +116,7 @@ sudo systemctl start cloud-drive
 
 - 使用不同账号核对文件归属、分享历史权限和审计日志，使用匿名访客核对提取密码、撤销及下载限次。
 - 在 HTTPS 浏览器确认 Session Cookie 安全属性。核对 Nginx 日志、审计 IP 以及 Gunicorn 套接字的属组与权限。
+- 运行 `python manage.py check_drive_usage` 可只读核对所有已初始化网盘的已用字节与文件元数据。正常、回收站和待清理文件计入合计。输出 `checked` 和 `differences`；发现差额时列出账号 ID、登记字节和文件合计，并以非零状态退出。命令不会修正配额或扫描磁盘内容。
 - 日常维护由 cloud-drive-maintenance.timer 重试待清理文件并删除过期会话和限速窗口。清理孤儿文件前先停应用和维护任务，再用同一环境执行 manage.py maintain_cloud_drive --prune-orphans-offline。
 - 一致备份可在维护窗口停写，再生成 MySQL 逻辑备份和私有存储归档，连同版本与权限清单保存到访问受限的备份位置。演练恢复时将同一批次的数据库和文件恢复到隔离环境，验证文件完整、授权仍生效、配额与日志一致。
 - 更新时备份后执行迁移与静态收集，再重启服务。需要回滚时匹配代码、迁移状态和同批次的数据与私有文件。

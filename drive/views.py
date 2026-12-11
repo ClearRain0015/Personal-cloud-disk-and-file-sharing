@@ -7,34 +7,14 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 
 from . import services
 from .forms import MoveForm, NameForm, UploadForm
-from .models import FileStatus, Folder, StoredFile
+from .listing import directory_listing
+from .models import FileStatus, StoredFile
 
 
 @login_required
 @require_GET
 def browse(request, folder_id=None):
-    space = services.ensure_space(request.user)
-    folder = services.owned_folder(request.user, folder_id) if folder_id else space.root_folder
-    query = request.GET.get("q", "").strip()[:120]
-    files = StoredFile.objects.filter(owner=request.user, status=FileStatus.READY)
-    folders = Folder.objects.filter(parent=folder, owner=request.user).order_by("name")
-    if query:
-        files = files.filter(display_name__icontains=query).select_related("folder")
-        folders = folders.none()
-    else:
-        files = files.filter(folder=folder)
-
-    trail = []
-    parent = folder
-    while parent:
-        trail.append(parent)
-        parent = parent.parent
-    page = Paginator(files.order_by("-created_at", "pk"), 25).get_page(request.GET.get("page"))
-    folder_page = Paginator(folders, 25).get_page(request.GET.get("directories"))
-    return render(request, "drive/browse.html", {
-        "space": space, "folder": folder, "trail": reversed(trail), "folder_page": folder_page,
-        "page_obj": page, "query": query,
-    })
+    return render(request, "drive/browse.html", directory_listing(request.user, folder_id, request.GET))
 
 
 @login_required

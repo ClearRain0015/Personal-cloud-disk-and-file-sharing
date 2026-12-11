@@ -45,6 +45,18 @@ def _lock_space(owner):
     return space
 
 
+@transaction.atomic
+def increase_quota(owner, additional_bytes):
+    """Grant capacity within the caller's transaction, including for a new account."""
+    if type(additional_bytes) is not int or additional_bytes <= 0:
+        raise ValueError("additional_bytes must be a positive integer")
+    ensure_space(owner)
+    space = _lock_space(owner)
+    space.quota_bytes += additional_bytes
+    space.save(update_fields=["quota_bytes"])
+    return space
+
+
 def owned_folder(owner, folder_id):
     folder = Folder.objects.filter(id=folder_id, owner=owner).first()
     if folder is None:

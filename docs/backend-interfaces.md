@@ -1,0 +1,250 @@
+# 后端接口与前端接入手册
+
+适用版本为本地 `develop-modular` 阶段 1。路径以应用部署在站点根目录为例。本文记录浏览器可用的 HTTP 入口、表单字段、响应行为和 Django 模板上下文。
+
+## 1. 前端接入方式
+
+页面路由输出 Django 渲染的 HTML、重定向或文件内容。**要重写界面并保留 Python 后端，可以在 `templates/` 和 `static/` 中替换页面、样式及脚本**，继续使用现有 URL 名称、模板变量和表单字段。模板通过 `{% url ... %}` 生成地址，通过 `{% static ... %}` 加载资源。
+
+同源前端可通过以下 JSON 接口读取会话、目录和容量，通过页面表单提交上传、移动和分享等操作。
+
+### 同源 JSON 查询接口（v1）
+
+以站点根目录的 `/api/v1/` 为前缀，使用浏览器现有的 Django Session。这三个 GET 请求无需 CSRF 字段。响应为 `application/json`，带 `Cache-Control: private, no-store`。用户可通过原登录页面建立会话。
+
+| 方法与路径 | URL 名称 | 用途 |
+| --- | --- | --- |
+| GET `/api/v1/session/` | `api:session` | 查询登录状态。匿名返回 `{"authenticated":false,"user":null}`；登录后如 `{"authenticated":true,"user":{"id":7,"username":"lin"}}`。两者都是 200。 |
+| GET `/api/v1/drive/space/` | `api:space` | 查询本人空间。返回根目录 UUID、总配额、已用和可用字节。新账号首次读取会初始化根目录和默认配额。 |
+| GET `/api/v1/drive/folders/` | `api:folders` | 列出本人根目录。可选 `folder_id` 指定子目录，`page` 翻文件页，`directories` 翻文件夹页，`q` 按文件名搜索。 |
+
+**空间示例**（剩余量为总配额减去已用量）
+
+~~~json
+{"root_folder_id":"a5e7434a-aca2-42cb-8661-d62fb581dba3","quota_bytes":1073741824,"used_bytes":2048,"available_bytes":1073739776}
+~~~
+
+移入回收站后文件继续占用容量，永久删除并完成清理后释放。所有容量字段使用字节，1 MiB = 1,048,576 字节。
+
+**目录响应示例**
+
+~~~json
+{
+  "folder": {"id":"a5e7434a-aca2-42cb-8661-d62fb581dba3","name":"我的文件","parent_id":null},
+  "trail": [{"id":"a5e7434a-aca2-42cb-8661-d62fb581dba3","name":"我的文件","parent_id":null}],
+  "query": "",
+  "folders": {"items":[],"page":1,"pages":1,"total":0},
+  "files": {
+    "items":[{"id":"e78668b1-db19-43a9-ab00-6ed84ef453a6","name":"会议记录.txt","folder_id":"a5e7434a-aca2-42cb-8661-d62fb581dba3","size_bytes":2048,"content_type":"text/plain","created_at":"2026-12-11T03:00:00Z"}],
+    "page":1,"pages":1,"total":1
+  }
+}
+~~~
+
+`trail` 按根目录到当前目录排列。子目录条目与 `folder` 的字段相同。文件夹按名称排序，文件按创建时间倒序排列。两组列表独立分页，每页 25 条，页码从 1 开始；非整数取第一页，整数超出范围取最后一页。空列表的 `pages` 为 1。提供非空 `q` 时在本人全部可用文件中搜索，`folders.items` 为空，文件的 `folder_id` 可用于定位。后端会去掉查询词首尾空白，再取前 120 个字符。
+
+这三个入口使用 GET。受保护接口的会话失效时返回 401，示例为 `{"error":{"code":"login_required","message":"请先登录。"}}`。目录编号格式错误返回 400（`invalid_folder_id`），目录不存在或不属于当前用户返回 404（`folder_not_found`）。其他方法到达视图时返回 405（`method_not_allowed`，`Allow: GET`）；缺少 CSRF 令牌的写请求可能先由站点中间件返回 403。
+
+**前端示例**（在已部署应用的同源页面或浏览器控制台运行）
+
+~~~javascript
+async function loadDrive(folderId) {
+  const url = new URL("/api/v1/drive/folders/", location.origin);
+  if (folderId) url.searchParams.set("folder_id", folderId);
+  const response = await fetch(url, {credentials: "same-origin"});
+  const data = await response.json();
+  if (response.status === 401) {
+    location.assign("/account/login/?next=" + encodeURIComponent(location.pathname + location.search));
+    return;
+  }
+  if (!response.ok) throw new Error(data.error.message);
+  console.table(data.files.items);
+  return data;
+}
+loadDrive();
+~~~
+
+文件下载、上传和分享沿用后续章节列出的路由和表单。
+
+### 页面与表单的通用请求与响应
+
+| 项目 | 约定 |
+| --- | --- |
+| 路径 | 使用表中带尾部斜线的地址。`{folder_id}`、`{file_id}`、`{share_id}` 为后端生成的带连字符 UUID，分别用于目录、文件、分享。`{share_id}` 和分享令牌用途不同。 |
+| 身份 | Django Session Cookie `sessionid`。页面和表单请求使用同一站点的浏览器会话。生产 Cookie 为 Secure，按 HTTPS 接入。 |
+| CSRF | 每个 POST 携带 `csrfmiddlewaretoken`，或用 `X-CSRFToken` 请求头提交同一令牌。Django 模板使用 `{% csrf_token %}`，JavaScript 可读取当前表单内的隐藏字段。`csrftoken` Cookie 为 HttpOnly。登录会轮换令牌，登录后从新页面取值。 |
+| 编码 | 普通表单使用 `application/x-www-form-urlencoded`，文件上传使用 `multipart/form-data`。浏览器使用 `FormData` 上传时，由浏览器生成包含 boundary 的 Content-Type。下表的 POST 字段不再重复列公共 CSRF 字段。 |
+| 响应 | 页面通常为 `200 text/html`。部分写操作用 `302 Location` 跳转，Django messages 在目标页面显示反馈。某些表单失败也返回 `200` 或 `302`，按各路由的响应处理。 |
+| 错误 | 登录要求通常为 `302` 跳登录页并携带 `next`；CSRF 或访问规则拒绝可为 `403`；资源不存在、归属不符或链接失效可为 `404`；明确限制方法的视图对其他方法返回 `405`；限流返回 `429`。生产反代可在超出请求体上限时直接返回 `413`。 |
+| 文件 | 附件响应是 `200` 文件流，`Content-Type` 取识别后的格式，`Content-Disposition` 指定附件名。所有者下载使用链接，分享下载使用 POST 表单。 |
+| 浏览器策略 | 页面资源和表单目标使用同源地址，脚本放入静态文件。分享页面以及文件附件使用禁止保存响应的缓存策略。 |
+
+HTTP 表中列的是业务用法。Django 通用页面可额外处理 HEAD/OPTIONS 等框架方法。
+
+## 2. 首页与账号
+
+登录成功后默认跳 `/`，再进入 `/drive/`。受保护页面跳转登录时，将服务器生成的 `next` 继续带入登录表单，Django 校验跳转地址。
+
+| 方法和路径 | URL 名称 | 权限及输入 | 响应 |
+| --- | --- | --- | --- |
+| GET `/` | `home` | 任意 | `302 → /drive/` |
+| GET、POST `/account/register/` | `accounts:register` | 任意。POST `username`、`password1`、`password2`，可选 `email`。用户名最长 150 字符。两次密码一致，密码至少 10 字符，遵循 Django 密码校验。 | GET `200` 表单。注册成功 `302 → /account/login/`，校验失败 `200` 表单错误。 |
+| GET、POST `/account/login/` | `accounts:login` | 任意。POST `username`、`password`，可选 `next`；GET 也可携带 `next`。 | GET `200` 表单。成功 `302` 到安全的 `next` 或 `/`；失败 `200` 表单错误；应用限流 `429`，含 `Retry-After: 900`。 |
+| POST `/account/logout/` | `accounts:logout` | 当前会话，可选 `next`。 | 清理会话，通常 `302 → /account/login/`。有效的 `next` 可指定同站跳转。 |
+| GET、POST `/account/profile/` | `accounts:profile` | 已登录。POST `first_name`、`last_name`、`email`，均可为空，姓名各最长 150 字符。 | GET `200` 本人表单。保存成功 `302` 回资料页，错误 `200` 表单。 |
+| GET、POST `/account/password/` | `accounts:password` | 已登录。POST `old_password`、`new_password1`、`new_password2`。 | GET `200` 表单。成功 `302 → /account/profile/`，当前登录保持有效；错误 `200` 表单。 |
+
+## 3. 个人网盘与回收站
+
+本组入口要求登录，并按当前用户读取或修改自己的文件和目录。文件夹列表和文件列表分别分页，每页 25 条。GET 查询 `q` 会去掉首尾空白并截取前 120 个字符，在本人所有可用文件中按文件名搜索。搜索时不展示子文件夹列表。
+
+| 方法和路径 | URL 名称 | 参数 | 响应 |
+| --- | --- | --- | --- |
+| GET `/drive/` | `drive:index` | 可选 query `q`、`page`（文件）、`directories`（文件夹）。 | `200` 根目录、列表或搜索结果。首次进入可初始化根目录。 |
+| GET `/drive/folder/{folder_id}/` | `drive:folder` | 同上。 | `200` 指定目录或搜索结果。 |
+| POST `/drive/folder/{folder_id}/create/` | `drive:create_folder` | `name`，最长 180 字符，在该父目录下子文件夹重名时失败。 | 成功 `302` 回父目录。校验错误 `400` 表单。 |
+| POST `/drive/folder/{folder_id}/delete/` | `drive:delete_folder` | 空正文表单。操作对象为非根空目录。 | 成功 `302` 到父目录。目录非空或为根目录时 `302` 回原目录，附错误提示。 |
+| POST `/drive/folder/{folder_id}/upload/` | `drive:upload` | multipart 字段 `file`，一次 1 个文件。 | 成功 `302` 回该目录。表单或内容校验错误 `400`；上传处理器拦截过大文件时 `302` 回目录并提示，反代请求体限制可能先返回 `413`。 |
+| GET `/drive/file/{file_id}/download/` | `drive:download` | 可用文件。 | `200` 附件流。文件不可访问或内容缺失时 `404`。 |
+| GET、POST `/drive/file/{file_id}/rename/` | `drive:rename` | POST `name`，最长 180 字符，扩展名须与原格式匹配。 | GET `200` 表单。成功 `302` 到所在目录，错误 `200` 表单。 |
+| GET、POST `/drive/file/{file_id}/move/` | `drive:move` | POST `folder` 为目标目录的 UUID。 | GET `200` 本人目录选项。成功 `302` 到目标目录，错误 `200` 表单。 |
+| POST `/drive/file/{file_id}/trash/` | `drive:send_to_trash` | 空正文表单。对象为可用文件。 | `302` 回原目录。文件移入回收站并继续占用空间，已有分享失效。 |
+| GET `/drive/trash/` | `drive:trash` | 可选 query `page`。 | `200` 本人回收站，按移入时间倒序，每页 25 条。 |
+| POST `/drive/file/{file_id}/restore/` | `drive:restore` | 空正文表单。对象为回收站文件。 | `302` 到原目录，原目录已删除时到根目录。重名或文件暂不可用时 `302` 回回收站并提示。恢复后旧分享仍失效。 |
+| POST `/drive/file/{file_id}/purge/` | `drive:purge` | 空正文表单。对象为回收站文件。 | `302 → /drive/trash/`。文件进入清理流程，物理删除完成后返还配额。 |
+| POST `/drive/file/{file_id}/delete/` | `drive:delete` | 空正文表单。对象为可用文件。 | `302` 回原目录，直接进入永久清理流程。常规可撤回操作使用 `trash` 路由。 |
+
+上传默认单文件 50 MiB、个人配额 1 GiB。支持 `.jpg`、`.jpeg`、`.png`、`.txt`、`.pdf`，后端按扩展名和内容校验，文本须为 UTF-8，图片最多 2,000 万像素。重命名和移动会检查目标目录内文件重名。用于上传的物理存储键由服务器管理，前端只使用文件 UUID。开发和生产配置入口见[部署手册](deployment.md)。
+
+`page` 和 `directories` 使用 Django `Paginator.get_page()`。无法解析的页码取第一页，越界页码取最后一页。
+
+## 4. 共享管理与访客访问
+
+### 所有者入口
+
+要求登录，权限由文件归属确定。分享列表和访问记录按 `page` 分页，每页 25 条，页码回退与网盘列表相同。
+
+| 方法和路径 | URL 名称 | 参数 | 响应 |
+| --- | --- | --- | --- |
+| GET `/share/` | `sharing:history` | 可选 query `page`。 | `200` 本人分享列表，包括规则、接收账号、次数和状态。 |
+| GET、POST `/share/create/{file_id}/` | `sharing:create` | GET 表单。POST 使用下表字段。 | GET 及校验失败 `200` 创建表单；成功 `200` 生成结果页。完整地址在该页一次性提供，现有界面由 `#share-address` 展示。 |
+| GET `/share/history/{share_id}/` | `sharing:access_log` | 可选 query `page`。 | `200` 该分享的访问记录，不属于本人时 `404`。 |
+| POST `/share/revoke/{share_id}/` | `sharing:revoke` | 空正文表单。 | `302 → /share/`。重复撤销同一本人链接仍可跳回列表。 |
+
+| 创建字段 | 必填 | 值与规则 |
+| --- | --- | --- |
+| `permission` | 是 | `view` 仅预览，`download` 允许下载。表单初始为 `download`。 |
+| `expires_hours` | 是 | 1～720 的整数，单位小时。表单初始为 24。 |
+| `password` | 否 | 留空免提取密码，填写时 6～128 字符。 |
+| `max_downloads` | 否 | 1～1,000,000 的整数，留空不限次。仅查看链接留空。 |
+| `recipient` | 否 | 最长 150 字符，填写其他可用账号的用户名。留空为持链接访问。 |
+
+JPEG、PNG 和 UTF-8 文本支持预览。PDF 可创建下载分享。创建成功时应从响应页取得 `address`，历史页提供规则和记录。
+
+### 访客入口
+
+| 方法和路径 | URL 名称 | 参数与授权 | 响应 |
+| --- | --- | --- | --- |
+| GET `/share/open/#<token>` | `sharing:enter` | 浏览器路径为 `/share/open/`，`#` 后是令牌片段。 | `200` 入口 HTML，脚本读取片段。 |
+| POST `/share/open/` | `sharing:enter` | 表单 `token`，长度 43，另带 CSRF，沿用同一会话。 | 成功 `302 → /share/access/{share_id}/` 并保存本次链接凭证。无效或失效 `404`。若已登录且账号与指定接收者不符，`403`。 |
+| GET `/share/access/{share_id}/` | `sharing:detail` | 会话中已有该链接凭证。指定账号链接要求对应账号登录。 | `200` 共享详情或提取密码表单。指定账号访客未登录时 `302` 到登录页，登录后回详情；账号不匹配 `403`；凭证过期、缺少或链接失效 `404`。 |
+| POST `/share/access/{share_id}/unlock/` | `sharing:unlock` | `password`，最多 128 字符，会话和账号要求同详情。 | 验证成功或已解锁时 `302` 回详情；表单或密码错误 `403` 带表单；应用限流 `429`，含 `Retry-After: 900`。 |
+| GET `/share/access/{share_id}/preview/` | `sharing:preview` | 已获访问授权，且类型支持预览。 | `200 text/html` 文本预览（最多 16,384 字符），或 `200 image/png` 重编码后的图片（最长边最多 1,400 像素）。未解锁或类型不支持时 `403`。 |
+| POST `/share/access/{share_id}/download/` | `sharing:download` | 空正文表单，已获访问授权，须允许下载且仍有额度。 | `200` 附件流。仅查看、未解锁或次数用完时 `403`，失效或文件缺失时 `404`。 |
+
+后端在查看、解锁、预览和下载时重新核对账号与链接状态。链接凭证在会话内的期限是链接剩余时长与 30 分钟中的较短者，超时可重新打开原始链接。预览不消耗下载次数。服务器确认原件可打开后在事务内记一次下载，再开始发送数据，前端应把下载按钮作为用户主动操作。
+
+重做入口页时，可复用 [share.js](../static/share.js)。保留 `form#share-entry`、隐藏字段 `token`、CSRF 字段和 `#share-status`。自写脚本时按现有顺序读取 URL 片段、清理地址栏中的片段，再将令牌提交到固定 POST 入口。浏览器的 HTTP GET 不携带片段。
+
+## 5. 审计与运维后台
+
+### 面向应用页面的审计
+
+| 方法和路径 | URL 名称 | 权限及输入 | 响应 |
+| --- | --- | --- | --- |
+| GET `/audit/me/` | `audit:mine` | 已登录，可选 `page`。 | `200` 当前账号的操作日志。 |
+| GET `/audit/` | `audit:history` | `audit.view_auditlog` 权限，可选 `page`。 | `200` 全局日志；已登录但无该权限时 `403`。 |
+
+审计列表每页 30 条，按时间倒序。无效或越界页码返回 `404`，Django 也接受 `page=last`。系统审计和个人记录共用模板。
+
+### Django Admin 入口
+
+`/ops/` 使用项目注册的 Django Admin，面向活跃工作人员。账号管理需要超级用户，审计模型需要查看权限，编辑表单以 Django Admin 当前生成的字段和控件为准。可以从新前端链接到这些页面。
+
+| 方法和路径 | 用途与响应 |
+| --- | --- |
+| GET `/ops/`、`/ops/auth/`、`/ops/audit/` | 后台首页和两个模块首页，HTML。未登录会经后台登录入口跳往项目登录页；已登录的普通账号访问后台登录入口返回 `403`。 |
+| GET `/ops/login/` | `302` 到 `/account/login/`，携带指定的 `next`，默认回后台首页。 |
+| POST `/ops/logout/` | 复用项目退出，通常 `302` 到项目登录。 |
+| GET、POST `/ops/password_change/` | 工作人员修改自己的密码，表单 `old_password`、`new_password1`、`new_password2`。成功跳转到下行。 |
+| GET `/ops/password_change/done/` | 改密完成页。 |
+| GET `/ops/auth/user/` | 超级用户查看账号列表，Django Admin 提供查询、过滤和分页。 |
+| GET、POST `/ops/auth/user/add/` | 超级用户创建账号，表单包括 `username`、可用密码选项与密码确认。 |
+| GET、POST `/ops/auth/user/{id}/change/` | 超级用户查看与编辑账号资料、状态和权限。 |
+| GET、POST `/ops/auth/user/{id}/password/` | 超级用户设置账号密码，使用该页面生成的密码表单。 |
+| GET `/ops/auth/user/{id}/history/` | 超级用户查看 Django Admin 的对象变更历史。 |
+| GET `/ops/audit/auditlog/` | 有审计查看权限的工作人员查看审计列表，可按操作和结果过滤。 |
+| GET `/ops/audit/auditlog/{id}/change/`、`/ops/audit/auditlog/{id}/history/` | 查看审计对象和后台历史，变更页为只读。 |
+
+Admin 路由的 `{id}` 为对象主键。框架还注册以下辅助路径。
+
+- `/ops/auth/user/{id}/` 与 `/ops/audit/auditlog/{id}/` 是对应 `change/` 的重定向入口。
+- `/ops/auth/user/{id}/delete/`、`/ops/audit/auditlog/add/`、`/ops/audit/auditlog/{id}/delete/` 由模型权限拒绝。审计变更页的 POST 同样被拒绝。
+- `/ops/jsi18n/` 提供后台用的 i18n JavaScript。`/ops/autocomplete/` 是 Django Admin 的辅助组件入口，取决于模型字段配置。`/ops/r/{content_type_id}/{object_id}/` 是框架对象跳转入口。
+- `/ops/` 下还有 Django Admin 的兜底路由，用于处理未知路径。静态资源位于 `/static/`，应用和 Admin 的脚本、样式从该前缀加载。
+
+## 6. 模板可用的数据
+
+下面是现有页面收到的 Django 上下文。它们是服务端对象和表单数据，供模板渲染。
+
+| 模板 | 主要变量 |
+| --- | --- |
+| `base.html` | `request`、`user`、`perms`、`messages`。用 `user.is_authenticated` 判断登录导航，`messages` 显示跳转反馈。 |
+| `accounts/form.html` | `form`、`title`、`action`；登录有 `next`，限流有 `notice`，特定页面设置 `login_page`、`registration` 或 `profile`。 |
+| `drive/browse.html` | `space`、`folder`、`trail`（根到当前目录的面包屑）、`page_obj`（文件）、`folder_page`（子目录）、`query`。 |
+| `drive/form.html` | `title`、`form`、`action`、`back`（返回目录 UUID）；上传错误页带 `upload`。 |
+| `drive/trash.html` | `page_obj` 为回收站文件列表。 |
+| `sharing/create.html`、`sharing/created.html` | 创建表单为 `file`、`form`；成功页为 `share`、`address`。 |
+| `sharing/history.html`、`sharing/access_log.html` | 分享列表为 `page_obj`、`now`；访问记录为 `share`、`page_obj`。 |
+| `sharing/detail.html` | `share`、`granted`、`form`、`can_preview`、`can_download`、`downloads_available`。`granted` 成立后再展示文件信息和可用操作。 |
+| `sharing/text_preview.html`、`sharing/unavailable.html` | 文本预览为 `name`、`text`、`truncated`；共享错误页为 `reason`。 |
+| `audit/history.html` | `heading`、`object_list`、`page_obj`、`paginator`、`is_paginated`。 |
+
+| 对象 | 前端常用展示字段 |
+| --- | --- |
+| `DriveSpace` | `root_folder_id`、`used_bytes`、`quota_bytes`，容量单位为字节。 |
+| `Folder` | `pk`、`name`、`parent_id`、`created_at`。 |
+| `StoredFile` | `pk`、`display_name`、`detected_type`、`size_bytes`、`created_at`、`updated_at`、`folder_id`、`status`。回收站还可读 `trashed_from`、`trashed_at`。 |
+| `ShareLink` | `pk`、`file`、可空的 `recipient`、`permission`、`created_at`、`expires_at`、`revoked_at`、`max_downloads`、`download_count`、`file_is_shareable`。 |
+| `ShareAccessLog` | 可空的 `user`、`action`、`result`、`ip`、`created_at`。 |
+| `AuditLog` | 可空的 `actor`、`event`、`result`、`object_type`、`object_id`、`ip`、`created_at`。 |
+
+时间可在模板中用 `date` 过滤器格式化，默认时区为 Asia/Shanghai。`Page` 对象可循环读取项目，也可使用 `number`、`paginator.num_pages`、`has_next` 和 `has_previous` 等分页信息。用 `{% querystring page=page_obj.next_page_number %}` 可保留查找条件。
+
+## 7. 最小前端示例
+
+在 `drive/browse.html` 中，用当前目录对象生成上传表单。
+
+~~~html
+<form method="post" enctype="multipart/form-data" action="{% url 'drive:upload' folder.pk %}">
+  {% csrf_token %}
+  <label for="file">选择文件</label>
+  <input id="file" type="file" name="file" accept=".jpg,.jpeg,.png,.txt,.pdf" required>
+  <button type="submit">上传</button>
+</form>
+~~~
+
+在 `sharing/detail.html` 中，用 POST 表单触发原件下载。
+
+~~~html
+{% if granted and can_download and downloads_available %}
+<form method="post" action="{% url 'sharing:download' share.pk %}">
+  {% csrf_token %}
+  <button type="submit">下载原件</button>
+</form>
+{% endif %}
+~~~
+
+需要拦截普通表单提交时，在同源静态脚本中使用 `fetch(form.action, {method: "POST", credentials: "same-origin", body: new FormData(form)})`。隐藏 CSRF 字段会随表单提交。`fetch` 默认跟随重定向，最终状态和 URL 可从 `response.status`、`response.url` 获取，表单错误和消息仍呈现在 HTML 中。大文件的下载和分享创建宜优先沿用浏览器表单流程，避免前端把整份附件读入内存或重复提交。
+
+路由实现见 [总路由](../config/urls.py)、[账号](../accounts/urls.py)、[网盘](../drive/urls.py)、[共享](../sharing/urls.py)、[审计](../audit/urls.py)和[运维配置](../config/operations.py)。

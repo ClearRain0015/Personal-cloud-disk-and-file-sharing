@@ -58,6 +58,7 @@ python -m bandit -r config accounts drive sharing audit -ll
 
 | 资料 | 内容 |
 | --- | --- |
+| [后端接口与前端接入手册](docs/backend-interfaces.md) | 同源 JSON、页面表单、文件下载与前端调用示例 |
 | [项目章程](docs/project-charter.md) | 范围、角色与阶段交付 |
 | [需求规格 SRS](docs/srs.md) | 功能、非功能与安全需求 |
 | [系统设计 SDD](docs/sdd.md) | 模块、数据模型、事务、业务流程与 UML |
