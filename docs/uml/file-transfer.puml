@@ -11,7 +11,7 @@ Proxy -> Drive : 请求体通过代理限制
 Drive -> Drive : 认证、CSRF 及归属校验
 Drive -> Files : 限制实收字节并分块暂存
 Drive -> Drive : 识别格式与校验名称
-Drive -> DB : 锁定空间并复查目标与配额
+Drive -> DB : 锁定空间，按扩容后的实际配额复核上传
 Drive -> Files : 移入正式目录
 Drive -> DB : 提交元数据、配额及审计
 Drive --> User : 上传成功（经 Nginx）

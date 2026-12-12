@@ -4,10 +4,16 @@ left to right direction
 actor "注册用户 / 所有者" as Owner
 actor "共享访客" as Guest
 actor "审计管理员" as Auditor
+actor "超级用户" as Admin
 rectangle "个人网盘与可控文件共享系统" {
   usecase "注册、登录与管理资料" as Account
   usecase "管理文件和文件夹" as Drive
   usecase "搜索与查看容量" as Search
+  usecase "回收、恢复与永久删除" as Trash
+  usecase "每日签到与积分明细" as Points
+  usecase "兑换永久容量" as Redeem
+  usecase "查询个人操作记录" as Activity
+  usecase "管理账号" as Manage
   usecase "创建及撤销共享" as Share
   usecase "查询自己的共享记录" as History
   usecase "打开共享并验证规则" as Access
@@ -18,6 +24,11 @@ rectangle "个人网盘与可控文件共享系统" {
 Owner --> Account
 Owner --> Drive
 Owner --> Search
+Owner --> Trash
+Owner --> Points
+Owner --> Redeem
+Owner --> Activity
+Admin --> Manage
 Owner --> Share
 Owner --> History
 Guest --> Preview

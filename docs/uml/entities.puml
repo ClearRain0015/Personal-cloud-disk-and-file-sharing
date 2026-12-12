@@ -8,6 +8,24 @@ entity User {
   * username : unique
   * password : Django hash
 }
+entity PointsAccount {
+  * owner_id : PK, FK
+  * balance
+  * redeemed_bytes
+}
+entity "points.Entry" as Entry {
+  * id : PK
+  * account_id : FK
+  checkin_date : date
+  request_id : UUID
+  * points
+  * balance_after
+  * granted_bytes
+  * created_at
+  --
+  UNIQUE(account_id, checkin_date)
+  UNIQUE(account_id, request_id)
+}
 entity DriveSpace {
   * owner_id : PK, FK
   * root_folder_id : unique FK
@@ -41,7 +59,7 @@ entity ShareLink {
   recipient_id : FK, nullable
   * file_share_version
   * token_hash : unique
-  password_hash : nullable
+  password_hash : optional
   * permission
   * expires_at
   revoked_at : nullable
@@ -61,7 +79,7 @@ entity AuditLog {
   * id : PK
   actor_id : FK, nullable
   ip
-  * action
+  * event
   object_type
   object_id
   * result
@@ -74,6 +92,8 @@ entity AttemptBucket {
   * window_start
   * count
 }
+User ||--o| PointsAccount : 积分账户
+PointsAccount ||--o{ Entry : 签到和兑换
 User ||--o| DriveSpace : 拥有
 User ||--o{ Folder : 拥有
 User ||--o{ StoredFile : 拥有

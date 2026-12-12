@@ -5,8 +5,9 @@ actor "浏览器" as Browser
 component "Nginx" as Nginx
 folder "应用静态资源" as Static
 node "Gunicorn / Django" {
-  component "项目路由、表单与模板" as Web
+  component "页面、同源 JSON API 与运维后台" as Web
   component accounts as Accounts
+  component "points" as Points
   component drive as Drive
   component sharing as Sharing
   component audit as Audit
@@ -16,9 +17,13 @@ database "MySQL 8.4 / InnoDB" as DB
 folder "私有文件存储" as Private
 Browser --> Nginx : HTTPS
 Nginx --> Static : 仅公开静态资源
-Nginx --> Web : WSGI 请求入口
+Nginx --> Web : Unix socket
 Web --> Accounts
 Web --> Drive
+Web --> Points
+Points --> Drive : 永久扩容
+Points --> Audit : 签到和兑换
+Points --> Django
 Web --> Sharing
 Web --> Audit
 Sharing --> Drive : 文件状态与读取

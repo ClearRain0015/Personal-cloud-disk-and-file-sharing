@@ -6,6 +6,7 @@ node "Ubuntu 服务器" as Server {
   node "systemd / Gunicorn" as Gunicorn {
     artifact "Django WSGI" as App
   }
+  component "systemd 每日维护" as Timer
   database "MySQL 8.4" as DB
   folder "STATIC_ROOT" as Static
   folder "PRIVATE_STORAGE_ROOT" as Private
@@ -13,6 +14,8 @@ node "Ubuntu 服务器" as Server {
 Browser --> Proxy : 公网 HTTPS
 Proxy --> Gunicorn : Unix socket
 Proxy --> Static : 静态资源
+Timer --> DB : 重试删除、清理限流和过期会话
+Timer --> Private : 清理待删除文件
 App --> DB : 本地连接 / Django ORM
 App --> Private : 服务账号目录权限
 @enduml
