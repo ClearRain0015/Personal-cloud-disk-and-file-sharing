@@ -19,6 +19,7 @@ from accounts.services import AttemptDecision, consume_attempts
 from audit.middleware import ResourceUnavailable
 from audit.models import Event, Result
 from audit.services import client_ip, record
+from content_safety.services import ConfirmationRequired
 from drive import services as drive
 from drive.validators import IMAGE_FORMATS, PREVIEW_TYPES
 
@@ -34,6 +35,8 @@ def share_page(action=ShareAction.OPEN):
         def wrapped(request, *args, **kwargs):
             try:
                 return view(request, *args, **kwargs)
+            except ConfirmationRequired as exc:
+                return render(request, "drive/confirm.html", {"file": exc.stored, "confirmation": exc.token})
             except services.ShareLoginRequired as exc:
                 return redirect_to_login(reverse("sharing:detail", args=[exc.share_id]))
             except services.ShareDenied as exc:

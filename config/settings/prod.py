@@ -18,3 +18,5 @@ SECURE_HSTS_PRELOAD = True
 SESSION_COOKIE_SECURE = True
 CSRF_COOKIE_SECURE = True
 AUDIT_USE_PROXY_IP = True
+CLAMD_SOCKET = CLAMD_SOCKET or "/run/clamav/clamd.ctl"  # noqa: F405
+CONTENT_OCR = os.environ.get("CONTENT_OCR", "1") == "1"  # noqa: F405

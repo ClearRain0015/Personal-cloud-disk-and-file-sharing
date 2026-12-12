@@ -12,9 +12,10 @@ Personal Cloud Drive and Controlled File Sharing System
 | 个人网盘 | 上传、下载、移动、重命名、搜索，管理文件夹和容量，通过回收站恢复或永久删除文件 |
 | 积分中心 | 每日签到得 10 分，50 分兑换 100 MiB 永久容量，查看积分与兑换明细 |
 | 可控分享 | 创建及撤销单文件链接，设置有效期、密码、下载上限、接收账号和预览或下载权限，查询访问记录 |
+| 内容安全 | 敏感词与隐私识别、文件指纹、病毒扫描、隔离复检、下载确认，配置见[部署手册](docs/deployment.md) |
 | 审计 | 查看个人操作记录。运维后台提供账号管理和按权限查看的只读审计 |
 
-默认配额为每位用户 1 GiB，单次上传上限为 50 MiB。支持 JPEG、PNG、UTF-8 文本和 PDF。图片和文本可预览，PDF 可作为附件下载。共享仅查看权限允许打开受控预览。分享默认有效期为 24 小时。指定接收账号后，访问者须以该账号登录。
+默认配额为每位用户 1 GiB，单次上传上限为 50 MiB。支持 JPEG、PNG、UTF-8 文本、PDF、DOCX、XLSX、ZIP 和经确认的 EXE。后台检测服务负责复杂格式与生产环境扫描。图片和文本可预览，PDF 可作为附件下载。共享仅查看权限允许打开受控预览。分享默认有效期为 24 小时。指定接收账号后，访问者须以该账号登录。
 
 回收站内的文件继续占用配额。恢复时优先回到原目录，原目录已删除时回到根目录。移入回收站会使当时已有的分享失效。
 
@@ -50,7 +51,7 @@ python manage.py runserver
 python manage.py test --noinput
 python manage.py check
 python manage.py check --deploy --settings=config.settings.prod
-python -m bandit -r config accounts drive sharing audit points -ll
+python -m bandit -r config accounts drive sharing audit points content_safety -ll
 ~~~
 
 生产配置需要真实域名、密钥及绝对私有目录路径。按 [Ubuntu 部署手册](docs/deployment.md)安装 Nginx、Gunicorn 与 MySQL，并配置 HTTPS、数据库角色、静态目录和 systemd 服务。

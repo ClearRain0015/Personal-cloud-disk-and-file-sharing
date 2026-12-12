@@ -85,6 +85,26 @@ entity AuditLog {
   * result
   * created_at
 }
+entity "content_safety.Rule" as Rule {
+  * id : PK
+  * kind
+  * value
+  * action
+  * enabled
+}
+entity "content_safety.Scan" as Scan {
+  * file_id : PK, FK
+  * sha256
+  * state
+  * findings : JSON
+  * policy
+  * engine
+  checked_at
+  retry_at
+  * attempts
+}
+StoredFile ||--o| Scan : 检测结果
+Rule ..> Scan : 策略版本
 entity AttemptBucket {
   * id : PK
   * scope

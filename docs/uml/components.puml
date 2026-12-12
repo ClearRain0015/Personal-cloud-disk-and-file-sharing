@@ -9,6 +9,7 @@ node "Gunicorn / Django" {
   component accounts as Accounts
   component "points" as Points
   component drive as Drive
+  component content_safety as Safety
   component sharing as Sharing
   component audit as Audit
   component "Django auth / Session / ORM" as Django
@@ -36,5 +37,13 @@ Drive --> Django
 Sharing --> Django
 Audit --> Django
 Django --> DB
+Drive --> Safety : 文件检测
+Sharing --> Safety : 访问策略
+Safety --> Django
+component "systemd / scan_content" as Worker
+component "ClamAV / Tesseract" as Engine
+Worker --> Safety
+Worker --> Engine
+Worker --> Private : 读取待检文件
 Drive --> Private : 暂存与正式文件
 @enduml

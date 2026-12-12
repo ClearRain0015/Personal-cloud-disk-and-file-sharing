@@ -8,6 +8,8 @@ from django.urls import reverse
 from accounts.views import AccountLogoutView
 from audit.models import AuditLog, Event
 from audit.services import record
+from content_safety.models import Rule, Scan
+from content_safety.operations import RuleAdmin, ScanAdmin
 
 
 class OperationsSite(AdminSite):
@@ -70,3 +72,5 @@ class OperationsAuditAdmin(ModelAdmin):
 operations = OperationsSite(name="operations")
 operations.register(get_user_model(), OperationsUserAdmin)
 operations.register(AuditLog, OperationsAuditAdmin)
+operations.register(Rule, RuleAdmin)
+operations.register(Scan, ScanAdmin)

@@ -11,6 +11,7 @@ from django.utils import timezone
 from audit.middleware import ResourceUnavailable
 from audit.models import Event
 from audit.services import record
+from content_safety import policy, services as safety
 
 from . import storage
 from .models import DriveSpace, FileStatus, Folder, StoredFile
@@ -76,6 +77,7 @@ def owned_file(owner, file_id, *, lock=False, status=FileStatus.READY):
 def create_folder(request, folder_id, value):
     owner = request.user
     name, key = file_name(value)
+    policy.current().check_name(name)
     _lock_space(owner)
     parent = owned_folder(owner, folder_id)
     if parent.children.filter(name_key=key).exists():
@@ -98,7 +100,7 @@ def delete_folder(request, folder_id):
     return parent_id
 
 
-def upload_file(request, folder_id, upload):
+def upload_file(request, folder_id, upload, *, confirmed=False):
     owner = request.user
     owned_folder(owner, folder_id)
     name, key = file_name(upload.name)
@@ -106,6 +108,7 @@ def upload_file(request, folder_id, upload):
 
     with storage.stage_upload(upload) as (staged_path, size):
         validate_content(staged_path, kind, size)
+        scan = safety.prepare(staged_path, kind, size, name, confirmed)
         published = None
         ready_to_commit = False
         try:
@@ -122,6 +125,10 @@ def upload_file(request, folder_id, upload):
                 )
                 published = storage.publish(staged_path, stored.storage_key)
                 stored.save(force_insert=True)
+                scan.file = stored
+                scan.save(force_insert=True)
+                if scan.state == safety.State.BLOCK:
+                    record(request, Event.CONTENT_SCAN, object_type=scan.state, object_id=stored.pk)
                 space.used_bytes += size
                 space.save(update_fields=["used_bytes"])
                 record(request, Event.FILE_UPLOAD, object_type="file", object_id=stored.pk)
@@ -139,6 +146,7 @@ def upload_file(request, folder_id, upload):
 def rename_file(request, file_id, value):
     owner = request.user
     name, key = file_name(value)
+    policy.current().check_name(name)
     _lock_space(owner)
     stored = owned_file(owner, file_id, lock=True)
     if expected_type(name) != stored.detected_type:
@@ -192,6 +200,9 @@ def restore_file(request, file_id):
     stored = owned_file(owner, file_id, lock=True, status=FileStatus.TRASHED)
     folder_id = stored.trashed_from_id or space.root_folder_id
     folder = owned_folder(owner, folder_id)
+    policy.current().check_name(stored.display_name)
+    if safety.state_for(stored) == safety.State.BLOCK:
+        raise ValidationError("文件已被隔离，请先申请复核。")
     _, key = file_name(stored.display_name)
     if folder.files.filter(name_key=key).exists():
         raise ValidationError("目标文件夹已有同名文件。")
@@ -268,6 +279,11 @@ def download_file(request, file_id):
     try:
         with transaction.atomic(durable=True):
             stored = owned_file(request.user, file_id, lock=True)
+            try:
+                state = safety.require_access(stored)
+            except ValidationError as exc:
+                raise ResourceUnavailable(exc.messages[0]) from exc
+            safety.verify_download(request, stored, state)
             handle = open_file(stored)
             record(request, Event.FILE_DOWNLOAD, object_type="file", object_id=file_id)
         return attachment(stored, handle)

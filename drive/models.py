@@ -53,7 +53,7 @@ class StoredFile(models.Model):
     display_name = models.CharField(max_length=180)
     name_key = models.CharField(max_length=64, null=True)
     storage_key = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
-    detected_type = models.CharField(max_length=35)
+    detected_type = models.CharField(max_length=100)
     size_bytes = models.PositiveBigIntegerField()
     status = models.CharField(max_length=8, choices=FileStatus.choices, default=FileStatus.READY)
     created_at = models.DateTimeField(auto_now_add=True)

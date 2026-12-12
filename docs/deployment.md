@@ -102,6 +102,29 @@ sudo systemctl reload nginx
 
 静态映射只指向 /opt/cloud-drive/staticfiles/。浏览器对私有文件的请求由 Django 授权。Nginx 为 Django 提供可信的代理协议和客户端 IP 头，请求日志只记录方法、路径和状态等元数据。证书续期可采用服务提供方的自动续期流程；使用 standalone 续期时，应配置维护窗口及 nginx 启停钩子，再用 certbot renew --dry-run 验证。
 
+## 内容检测服务
+
+生产环境使用本机 clamd 的 Unix 套接字与 Tesseract。以 Ubuntu 24.04 为例，部署时先安装组件，再按本文的 systemd 环境执行迁移。病毒库由 freshclam 更新，确认首次同步成功后启动 clamd。将 /etc/clamav/clamd.conf 的 StreamMaxLength 和 MaxFileSize 调至至少 50M，MaxScanSize 至少 100M，启用 AlertExceedsMax，确保 cloud-drive 账号可访问套接字。部署目录使用 /opt/cloud-drive，私有文件留在 /var/lib/cloud-drive。
+
+~~~bash
+sudo apt install clamav-daemon clamav-freshclam tesseract-ocr tesseract-ocr-chi-sim tesseract-ocr-eng
+sudo usermod -aG clamav cloud-drive
+sudo systemctl enable --now clamav-freshclam
+sudo systemctl enable --now clamav-daemon
+sudo systemctl restart clamav-daemon
+sudo install -m 0644 deploy/systemd/cloud-drive-scan.{service,timer} /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now cloud-drive-scan.timer
+sudo systemctl start cloud-drive-scan.service
+sudo journalctl -u cloud-drive-scan.service -n 30
+~~~
+
+应用与任务使用相同的 DJANGO_SETTINGS_MODULE=config.settings.prod。默认 CLAMD_SOCKET=/run/clamav/clamd.ctl、CONTENT_OCR=1、OCR_LANG=chi_sim+eng。开发设置默认使用应用内的文本和图片基础校验。EXE、ZIP 和 Office 始终要求 clamd，PDF 需要后台提取文本。缺少扫描引擎时相关文件保持受限。
+
+手动执行 `python manage.py scan_content --limit 50` 可处理一批文件。首次升级后的历史文件和策略版本变化的文件需复检后开放。定时器在上轮任务结束 30 秒后继续处理，优先处理未检测记录。失败后按 2 分钟起步退避，最长 6 小时。定时任务也会复核超过 24 小时的可用结果。运维人员可在隔离区手动发起复检。
+
+对每份文件最多提取 200 万字符。PDF 最多 150 页，按可提取文本检测，加密或缺失可读取文本的页面进入隔离复核。OCR 支持 JPEG 和 PNG。ZIP 最多 200 个条目、解压后合计 32 MiB，仅解析 UTF-8 文本及启用 OCR 时的图片。DOCX/XLSX 读取包内 XML。加密、嵌套和无法覆盖的条目进入隔离。隔离采用私有存储加访问控制，永久删除完成后释放配额。
+
 ## 5. 验收、维护和恢复
 
 ~~~bash

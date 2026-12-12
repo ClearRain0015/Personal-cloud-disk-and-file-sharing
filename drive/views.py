@@ -5,6 +5,8 @@ from django.core.paginator import Paginator
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
+from content_safety.services import ConfirmationRequired
+
 from . import services
 from .forms import MoveForm, NameForm, UploadForm
 from .listing import directory_listing
@@ -54,8 +56,9 @@ def upload(request, folder_id):
         return redirect("drive:folder", folder_id=folder_id)
     if form.is_valid():
         try:
-            services.upload_file(request, folder_id, form.cleaned_data["file"])
-            messages.success(request, "文件已上传。")
+            stored = services.upload_file(request, folder_id, form.cleaned_data["file"],
+                                          confirmed=form.cleaned_data["confirm_executable"])
+            messages.success(request, f"文件已上传。检测状态为{stored.safety.get_state_display()}。")
             return redirect("drive:folder", folder_id=folder_id)
         except ValidationError as exc:
             form.add_error("file", exc)
@@ -65,9 +68,14 @@ def upload(request, folder_id):
 
 
 @login_required
-@require_GET
+@require_http_methods(["GET", "POST"])
 def download(request, file_id):
-    return services.download_file(request, file_id)
+    try:
+        return services.download_file(request, file_id)
+    except ConfirmationRequired as exc:
+        response = render(request, "drive/confirm.html", {"file": exc.stored, "confirmation": exc.token})
+        response["Cache-Control"] = "private, no-store"
+        return response
 
 
 @login_required

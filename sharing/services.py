@@ -11,6 +11,7 @@ from django.utils import timezone
 from audit.middleware import ResourceUnavailable
 from audit.models import Event, Result
 from audit.services import client_ip, record
+from content_safety import services as safety
 from drive import services as drive
 from drive.models import StoredFile
 from drive.validators import PREVIEW_TYPES
@@ -47,6 +48,7 @@ def create_link(request, file_id, *, permission, expires_hours, password, max_do
         raise ValidationError("请填写可用的其他账号。")
     if permission == SharePermission.VIEW and stored.detected_type not in PREVIEW_TYPES:
         raise ValidationError("此文件格式暂不支持仅查看。")
+    safety.require_access(stored, sharing=True, recipient_id=recipient.pk if recipient else None)
     token = secrets.token_urlsafe(32)
     share = ShareLink.objects.create(
         file=stored, permission=permission, expires_at=timezone.now() + timedelta(hours=expires_hours),
@@ -96,6 +98,10 @@ def _remember(request, share, *, granted):
 def _validate_link(link):
     if link is None or not link.active_at(timezone.now()):
         raise ShareDenied(link=link)
+    try:
+        safety.require_access(link.file, sharing=True, recipient_id=link.recipient_id)
+    except ValidationError as exc:
+        raise ShareDenied(link=link) from exc
 
 
 def enter(request, token):
@@ -166,6 +172,8 @@ def open_shared_file(request, share_id, action):
                 raise ShareDenied("此文件格式暂不支持预览。", link=link, status=403)
 
             try:
+                if action == ShareAction.DOWNLOAD:
+                    safety.verify_download(request, link.file, safety.state_for(link.file), link.pk)
                 handle = drive.open_file(link.file)
             except ResourceUnavailable as exc:
                 raise ShareDenied("文件暂不可用。", link=link) from exc

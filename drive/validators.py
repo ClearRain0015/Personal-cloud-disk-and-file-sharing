@@ -6,8 +6,11 @@ from pathlib import PurePath
 from django.core.exceptions import ValidationError
 from PIL import Image, UnidentifiedImageError
 
+from content_safety.policy import ARCHIVE, DOCX, EXECUTABLE, XLSX
+
 
 TYPES = {
+    ".exe": EXECUTABLE, ".zip": ARCHIVE, ".docx": DOCX, ".xlsx": XLSX,
     ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png",
     ".txt": "text/plain", ".pdf": "application/pdf",
 }
@@ -31,7 +34,7 @@ def file_name(value):
 def expected_type(name):
     kind = TYPES.get(PurePath(name).suffix.lower())
     if not kind:
-        raise ValidationError("请选择 JPEG、PNG、TXT 或 PDF 文件。")
+        raise ValidationError("文件格式暂不支持。")
     return kind
 
 
@@ -47,6 +50,21 @@ def validate_content(path, kind, size):
                 image.verify()
             with Image.open(path, formats=[IMAGE_FORMATS[kind]]) as image:
                 image.load()
+        elif kind == EXECUTABLE:
+            with path.open("rb") as source:
+                header = source.read(64)
+                if len(header) != 64 or header[:2] != b"MZ":
+                    raise ValidationError("可执行文件格式不匹配。")
+                offset = int.from_bytes(header[60:64], "little")
+                if offset < 64 or offset + 24 > size:
+                    raise ValidationError("可执行文件头无效。")
+                source.seek(offset)
+                if source.read(4) != b"PE\0\0":
+                    raise ValidationError("可执行文件头无效。")
+        elif kind in {ARCHIVE, DOCX, XLSX}:
+            from zipfile import is_zipfile
+            if not is_zipfile(path):
+                raise ValidationError("压缩包或 Office 文件格式不匹配。")
         elif kind == "text/plain":
             decoder = codecs.getincrementaldecoder("utf-8")()
             with path.open("rb") as source:

@@ -9,6 +9,7 @@ Nginx 处理 HTTPS 和 /static/，应用请求通过 Unix socket 交给 Gunicorn
 | config | settings/base.py 管理通用配置，dev.py 与 prod.py 分离环境，urls.py 装配路由。middleware.py 统一内容安全策略和分享缓存策略 |
 | accounts | views.py 使用 Django auth 处理 Session 与密码，services.consume_attempts 在 MySQL 中维护跨进程限速窗口 |
 | drive | views.py 渲染网盘，services.py 处理所有权、文件操作及份额。validators.py 识别内容，storage.py 负责物理路径和原子移动 |
+| content_safety | 维护规则、文件指纹、检测结果及复检任务，统一控制下载、预览和分享。见[检测活动图](uml/content-safety.puml) |
 | points | 每日签到、余额和流水查询、永久扩容。积分中心与同源 API 共同调用 services.py |
 | sharing | services.py 处理令牌摘要、授权时限、撤销和原件次数。views.py 负责表单、预览、附件和共享历史 |
 | audit | services.record 写入结构化事件，middleware.AccessAuditMiddleware 记录对象及权限拒绝，views.py 提供个人操作记录及受权限控制的系统日志 |
@@ -22,6 +23,8 @@ DriveSpace 以 User 为主键，每位用户唯一登记一个根目录，所有
 浏览器通过 URL 片段取得分享令牌，经受 CSRF 保护的 POST 提交。Session 保存最多 20 条当前分享的持有证明与授权状态，并使用绝对期限。每次访问都重查文件分享版本和指定用户名对应的账号 ID。原件下载按 StoredFile → ShareLink 加锁，在锁内检查当前状态；成功打开文件后计次，事务提交后开始发送。
 
 积分账户按需初始化。签到按上海日期去重，兑换按用户和请求 UUID 去重。两类操作均锁定 PointsAccount 后查询历史流水。新兑换在同一事务中扣分、增加累计兑换量、调用 drive.increase_quota 锁定 DriveSpace 并扩容，最后写入积分流水和审计。check_drive_usage 核对可用、回收站和待清理文件的合计占用。
+
+内容检测结果与文件生命周期独立。上传时在同一事务中保存文件元数据、用量和检测结果。扫描任务在文件锁外提取内容，在提交时复核文件及检测记录，避免覆盖新复核请求。策略变更后已有文件先进入待检状态。分享访问复核接收人和检测状态，下载确认通过后才打开文件和计次。
 
 [签到与兑换时序](uml/points.puml) · [可编辑的系统与积分流程图（draw.io XML）](uml/system.xml) · [前端接入手册](backend-interfaces.md)
 

@@ -25,8 +25,9 @@
       <details class="tool">
         <summary class="button primary">上传文件</summary>
         <form method="post" action="{% url 'drive:upload' folder.pk %}" enctype="multipart/form-data">
-          {% csrf_token %}<label for="upload-file">选择 JPEG、PNG、TXT 或 PDF</label>
-          <input type="file" id="upload-file" name="file" accept=".jpg,.jpeg,.png,.txt,.pdf" required>
+          {% csrf_token %}<label for="upload-file">选择文件</label>
+          <input type="file" id="upload-file" name="file" accept=".jpg,.jpeg,.png,.txt,.pdf,.docx,.xlsx,.zip,.exe" required>
+          <label><input type="checkbox" name="confirm_executable"> 上传 EXE 时确认文件来源可信</label>
           <button class="button primary" type="submit">上传</button>
         </form>
       </details>

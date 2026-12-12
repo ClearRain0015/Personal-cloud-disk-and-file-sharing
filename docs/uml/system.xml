@@ -187,4 +187,90 @@
       </root>
     </mxGraphModel>
   </diagram>
+  <diagram id="content-safety" name="内容安全">
+    <mxGraphModel grid="1" gridSize="10" page="1" pageWidth="1160" pageHeight="870">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="title" value="内容安全 · 上传、复检与访问控制" style="rounded=1;whiteSpace=wrap;fillColor=#EAF2FF;strokeColor=#68829C;fontColor=#18334C;fontSize=22;" parent="1" vertex="1">
+          <mxGeometry x="40" y="30" width="920" height="54" as="geometry"/>
+        </mxCell>
+        <mxCell id="upload" value="上传校验  /  名称、格式、大小与 SHA-256" style="rounded=1;whiteSpace=wrap;fillColor=#EAF2FF;strokeColor=#68829C;fontColor=#18334C;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry x="300" y="115" width="480" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="reject" value="拒绝违规名称或禁用指纹" style="rounded=1;whiteSpace=wrap;fillColor=#FCECE7;strokeColor=#68829C;fontColor=#18334C;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry x="825" y="115" width="290" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="queue" value="私有存储与配额  /  等待检测" style="rounded=1;whiteSpace=wrap;fillColor=#FFF4DB;strokeColor=#68829C;fontColor=#18334C;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry x="300" y="230" width="480" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="worker" value="scan_content  /  ClamAV、文本提取与 OCR" style="rounded=1;whiteSpace=wrap;fillColor=#E1F6F1;strokeColor=#68829C;fontColor=#18334C;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry x="300" y="345" width="480" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="retry" value="失败退避  /  限制访问" style="rounded=1;whiteSpace=wrap;fillColor=#FFF4DB;strokeColor=#68829C;fontColor=#18334C;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry x="825" y="345" width="290" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="decision" value="文件内容与当前规则" style="rounded=1;whiteSpace=wrap;fillColor=#EAF2FF;strokeColor=#68829C;fontColor=#18334C;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry x="300" y="470" width="480" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="block" value="隔离文件  /  旧链接失效" style="rounded=1;whiteSpace=wrap;fillColor=#FCECE7;strokeColor=#68829C;fontColor=#18334C;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry x="825" y="470" width="290" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="review" value="运维复核  /  重新排队" style="rounded=1;whiteSpace=wrap;fillColor=#FFF4DB;strokeColor=#68829C;fontColor=#18334C;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry x="825" y="605" width="290" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="clean" value="通过  /  原有权限" style="rounded=1;whiteSpace=wrap;fillColor=#E1F6F1;strokeColor=#68829C;fontColor=#18334C;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry x="40" y="605" width="210" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="warn" value="风险提示  /  下载确认" style="rounded=1;whiteSpace=wrap;fillColor=#FFF4DB;strokeColor=#68829C;fontColor=#18334C;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry x="295" y="605" width="220" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="private" value="敏感内容  /  指定接收人" style="rounded=1;whiteSpace=wrap;fillColor=#FFF4DB;strokeColor=#68829C;fontColor=#18334C;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry x="555" y="605" width="240" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="read" value="下载与预览时复核  /  分享原件打开后计次" style="rounded=1;whiteSpace=wrap;fillColor=#E1F6F1;strokeColor=#68829C;fontColor=#18334C;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry x="160" y="750" width="560" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="e0" value="命中" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeColor=#526981;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="upload" target="reject">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e1" value="提交" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeColor=#526981;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="upload" target="queue">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e2" value="定时处理" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeColor=#526981;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="queue" target="worker">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e3" value="不可用" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeColor=#526981;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="worker" target="retry">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e4" value="完成" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeColor=#526981;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="worker" target="decision">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e5" value="禁用" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeColor=#526981;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="decision" target="block">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e6" value="复核" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeColor=#526981;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="block" target="review">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e7" value="正常" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeColor=#526981;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="decision" target="clean">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e8" value="警告" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeColor=#526981;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="decision" target="warn">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e9" value="敏感" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeColor=#526981;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="decision" target="private">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e10" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeColor=#526981;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="clean" target="read">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e11" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeColor=#526981;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="warn" target="read">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e12" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeColor=#526981;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="private" target="read">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
 </mxfile>

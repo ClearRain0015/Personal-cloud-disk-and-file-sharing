@@ -19,6 +19,7 @@ Drive --> User : 上传成功（经 Nginx）
 User -> Proxy : 请求本人文件
 Proxy -> Drive : 转发下载请求
 Drive -> DB : 按所有者查找可用文件
+Drive -> Drive : 检查检测状态和必要的下载确认
 Drive -> Files : 按随机键打开
 Drive -> DB : 记录下载审计
 Drive --> User : 流式附件（经 Nginx）

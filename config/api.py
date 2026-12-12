@@ -11,7 +11,10 @@ from django.views.decorators.cache import never_cache
 from audit.middleware import ResourceUnavailable
 from audit.models import Event, Result
 from audit.services import record
+from content_safety import policy, services as safety
+from content_safety.models import State
 from drive.listing import directory_listing
+from drive.models import FileStatus, StoredFile
 from drive.services import ensure_space
 from points import services as points
 
@@ -24,14 +27,14 @@ def endpoint(method="GET", *, public=False):
     def decorate(view):
         @never_cache
         @wraps(view)
-        def wrapped(request):
+        def wrapped(request, *args, **kwargs):
             if request.method != method:
                 response = error("method_not_allowed", f"请使用 {method} 请求。", 405)
                 response["Allow"] = method
                 return response
             if not public and not request.user.is_authenticated:
                 return error("login_required", "请先登录。", 401)
-            return view(request)
+            return view(request, *args, **kwargs)
         return wrapped
     return decorate
 
@@ -135,8 +138,31 @@ def redeem(request):
     return JsonResponse({"created": created, "entry": entry_info(entry)})
 
 
+@endpoint()
+def file_safety(request, file_id):
+    stored = StoredFile.objects.select_related("safety").filter(
+        pk=file_id, owner=request.user, status__in=[FileStatus.READY, FileStatus.TRASHED],
+    ).first()
+    if not stored:
+        return error("file_not_found", "找不到该文件。", 404)
+    rules = policy.current()
+    state = safety.state_for(stored, rules)
+    scan = getattr(stored, "safety", None)
+    return JsonResponse({
+        "state": state,
+        "checked_at": scan.checked_at if scan else None,
+        "findings": scan.findings if scan and scan.policy == rules.version else {},
+        "name_findings": rules.inspect(stored.display_name, name=True)[1],
+        "requires_confirmation": state in (State.WARN, State.PRIVATE),
+        "duplicate": bool(scan and scan.sha256 and StoredFile.objects.filter(
+            owner=request.user, status=FileStatus.READY, safety__sha256=scan.sha256,
+        ).exclude(pk=stored.pk).exists()),
+    })
+
+
 app_name = "api"
 urlpatterns = [
+    path("drive/files/<uuid:file_id>/safety/", file_safety, name="file_safety"),
     path("points/", points_summary, name="points"),
     path("points/history/", points_history, name="points_history"),
     path("points/check-in/", check_in, name="check_in"),

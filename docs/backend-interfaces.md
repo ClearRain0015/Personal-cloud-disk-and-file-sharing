@@ -1,6 +1,6 @@
 # 后端接口与前端接入手册
 
-适用版本为本地 `develop-modular` 阶段 2。路径以应用部署在站点根目录为例。本文记录浏览器可用的 HTTP 入口、表单字段、响应行为和 Django 模板上下文。
+适用版本为本地 `develop-modular` 阶段 3。路径以应用部署在站点根目录为例。本文记录浏览器可用的 HTTP 入口、表单字段、响应行为和 Django 模板上下文。
 
 ## 1. 前端接入方式
 
@@ -125,6 +125,38 @@ async function redeemPack(requestId) {
 
 **页面和表单**。GET `/points/`（`points:index`）展示 `summary`、`space`、`page_obj` 和本页生成的 `request_id`。POST `/points/check-in/`（`points:check_in`）执行签到，POST `/points/redeem/`（`points:redeem`）提交隐藏字段 `request_id`。两者均使用 CSRF 表单令牌，处理后跳回积分中心。
 
+### 文件检测、限制分享与下载确认
+
+GET `/api/v1/drive/files/{file_id}/safety/`（`api:file_safety`）读取本人正常文件或回收站文件的检测结果。未登录返回 401，文件已删除、无权访问或不存在返回 404。上传完成后可以查询此接口，在待检时显示状态并定时刷新。
+
+~~~json
+{
+  "state": "private",
+  "checked_at": "2026-12-12T09:00:00Z",
+  "findings": {"phone": 2, "rule_8": 1},
+  "name_findings": {},
+  "requires_confirmation": true,
+  "duplicate": false
+}
+~~~
+
+`findings` 和 `name_findings` 分别统计正文和名称的命中次数。只返回类别、规则编号和数量。`duplicate` 仅比较本人可用文件的 SHA-256。`checked_at` 可为 null。
+
+| state | 前端处理 |
+| --- | --- |
+| `pending` | 等待检测或规则变更后等待复检。 |
+| `failed` | 检测暂未完成，后台会重试。 |
+| `block` | 已隔离，联系管理员复核。以上三种状态均限制下载、预览和分享。 |
+| `clean` | 按正常权限访问。 |
+| `warn` | 下载前须确认。EXE 即使通过病毒扫描仍需确认。 |
+| `private` | 创建分享时必须填写 `recipient`，下载前须确认。 |
+
+**上传**。EXE 需在用户确认来源后提交 `confirm_executable=on`，缺少确认返回 400。受限文件上传成功后仍占用空间。通过检测前可删除。已隔离文件的恢复也受限制。
+
+**下载**。文件所有者先 GET 原下载地址，访客仍用 POST。需要确认时返回 200 HTML 确认表单，附件则带 `Content-Disposition: attachment`。用户确认后，将表单的 `confirmation` 和 CSRF 字段 POST 到原地址。确认凭证有效期为 5 分钟，绑定当前会话、文件、分享、版本及检测结果。无效或过期时重新显示确认表单。确认页不计入下载次数。每次读取分享都复核当前策略，隔离后旧链接失效。
+
+**运维**。`/ops/content_safety/rule/` 管理关键词、例外短语、扩展名和 SHA-256 禁用列表。可在关键词表单中每行添加一条，最多 500 条。例外短语只覆盖其范围内的关键词。规则变更会触发复检。`/ops/content_safety/scan/` 按状态查看最近一次检测、命中和重试信息，有修改权限的运维人员可选择文件重新检测。重新检测通过后解除隔离。
+
 ### 页面与表单的通用请求与响应
 
 | 项目 | 约定 |
@@ -164,7 +196,7 @@ HTTP 表中列的是业务用法。Django 通用页面可额外处理 HEAD/OPTIO
 | POST `/drive/folder/{folder_id}/create/` | `drive:create_folder` | `name`，最长 180 字符，在该父目录下子文件夹重名时失败。 | 成功 `302` 回父目录。校验错误 `400` 表单。 |
 | POST `/drive/folder/{folder_id}/delete/` | `drive:delete_folder` | 空正文表单。操作对象为非根空目录。 | 成功 `302` 到父目录。目录非空或为根目录时 `302` 回原目录，附错误提示。 |
 | POST `/drive/folder/{folder_id}/upload/` | `drive:upload` | multipart 字段 `file`，一次 1 个文件。 | 成功 `302` 回该目录。表单或内容校验错误 `400`；上传处理器拦截过大文件时 `302` 回目录并提示，反代请求体限制可能先返回 `413`。 |
-| GET `/drive/file/{file_id}/download/` | `drive:download` | 可用文件。 | `200` 附件流。文件不可访问或内容缺失时 `404`。 |
+| GET、POST `/drive/file/{file_id}/download/` | `drive:download` | 可用文件。 | `200` 附件流或确认页。文件不可访问或内容缺失时 `404`。 |
 | GET、POST `/drive/file/{file_id}/rename/` | `drive:rename` | POST `name`，最长 180 字符，扩展名须与原格式匹配。 | GET `200` 表单。成功 `302` 到所在目录，错误 `200` 表单。 |
 | GET、POST `/drive/file/{file_id}/move/` | `drive:move` | POST `folder` 为目标目录的 UUID。 | GET `200` 本人目录选项。成功 `302` 到目标目录，错误 `200` 表单。 |
 | POST `/drive/file/{file_id}/trash/` | `drive:send_to_trash` | 空正文表单。对象为可用文件。 | `302` 回原目录。文件移入回收站并继续占用空间，已有分享失效。 |
@@ -173,7 +205,7 @@ HTTP 表中列的是业务用法。Django 通用页面可额外处理 HEAD/OPTIO
 | POST `/drive/file/{file_id}/purge/` | `drive:purge` | 空正文表单。对象为回收站文件。 | `302 → /drive/trash/`。文件进入清理流程，物理删除完成后返还配额。 |
 | POST `/drive/file/{file_id}/delete/` | `drive:delete` | 空正文表单。对象为可用文件。 | `302` 回原目录，直接进入永久清理流程。常规可撤回操作使用 `trash` 路由。 |
 
-上传默认单文件 50 MiB、个人配额 1 GiB。支持 `.jpg`、`.jpeg`、`.png`、`.txt`、`.pdf`，后端按扩展名和内容校验，文本须为 UTF-8，图片最多 2,000 万像素。重命名和移动会检查目标目录内文件重名。用于上传的物理存储键由服务器管理，前端只使用文件 UUID。开发和生产配置入口见[部署手册](deployment.md)。
+上传默认单文件 50 MiB、个人配额 1 GiB。支持 `.jpg`、`.jpeg`、`.png`、`.txt`、`.pdf`、`.docx`、`.xlsx`、`.zip`、`.exe`，后端按扩展名和内容校验，文本须为 UTF-8，图片最多 2,000 万像素。重命名和移动会检查目标目录内文件重名。用于上传的物理存储键由服务器管理，前端只使用文件 UUID。开发和生产配置入口见[部署手册](deployment.md)。
 
 `page` 和 `directories` 使用 Django `Paginator.get_page()`。无法解析的页码取第一页，越界页码取最后一页。
 
@@ -209,7 +241,7 @@ JPEG、PNG 和 UTF-8 文本支持预览。PDF 可创建下载分享。创建成�
 | GET `/share/access/{share_id}/` | `sharing:detail` | 会话中已有该链接凭证。指定账号链接要求对应账号登录。 | `200` 共享详情或提取密码表单。指定账号访客未登录时 `302` 到登录页，登录后回详情；账号不匹配 `403`；凭证过期、缺少或链接失效 `404`。 |
 | POST `/share/access/{share_id}/unlock/` | `sharing:unlock` | `password`，最多 128 字符，会话和账号要求同详情。 | 验证成功或已解锁时 `302` 回详情；表单或密码错误 `403` 带表单；应用限流 `429`，含 `Retry-After: 900`。 |
 | GET `/share/access/{share_id}/preview/` | `sharing:preview` | 已获访问授权，且类型支持预览。 | `200 text/html` 文本预览（最多 16,384 字符），或 `200 image/png` 重编码后的图片（最长边最多 1,400 像素）。未解锁或类型不支持时 `403`。 |
-| POST `/share/access/{share_id}/download/` | `sharing:download` | 空正文表单，已获访问授权，须允许下载且仍有额度。 | `200` 附件流。仅查看、未解锁或次数用完时 `403`，失效或文件缺失时 `404`。 |
+| POST `/share/access/{share_id}/download/` | `sharing:download` | 首次空正文表单，二次确认携带 `confirmation`，已获访问授权，须允许下载且仍有额度。 | `200` 附件流或确认页。仅查看、未解锁或次数用完时 `403`，失效或文件缺失时 `404`。 |
 
 后端在查看、解锁、预览和下载时重新核对账号与链接状态。链接凭证在会话内的期限是链接剩余时长与 30 分钟中的较短者，超时可重新打开原始链接。预览不消耗下载次数。服务器确认原件可打开后在事务内记一次下载，再开始发送数据，前端应把下载按钮作为用户主动操作。
 
@@ -288,7 +320,8 @@ Admin 路由的 `{id}` 为对象主键。框架还注册以下辅助路径。
 <form method="post" enctype="multipart/form-data" action="{% url 'drive:upload' folder.pk %}">
   {% csrf_token %}
   <label for="file">选择文件</label>
-  <input id="file" type="file" name="file" accept=".jpg,.jpeg,.png,.txt,.pdf" required>
+  <input id="file" type="file" name="file" accept=".jpg,.jpeg,.png,.txt,.pdf,.docx,.xlsx,.zip,.exe" required>
+  <label><input type="checkbox" name="confirm_executable"> 上传 EXE 时确认来源可信</label>
   <button type="submit">上传</button>
 </form>
 ~~~

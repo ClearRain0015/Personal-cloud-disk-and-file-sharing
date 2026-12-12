@@ -35,6 +35,7 @@ INSTALLED_APPS = [
     "drive",
     "sharing",
     "points",
+    "content_safety",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
@@ -107,6 +108,9 @@ STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 PRIVATE_STORAGE_ROOT = Path(os.environ.get("PRIVATE_STORAGE_ROOT") or BASE_DIR / "private_storage")
+CLAMD_SOCKET = os.environ.get("CLAMD_SOCKET", "")
+CONTENT_OCR = os.environ.get("CONTENT_OCR", "0") == "1"
+OCR_LANG = os.environ.get("OCR_LANG", "chi_sim+eng")
 UPLOAD_MAX_BYTES = int(os.environ.get("UPLOAD_MAX_BYTES", 50 * 1024**2))
 DRIVE_QUOTA_BYTES = int(os.environ.get("DRIVE_QUOTA_BYTES", 1024**3))
 FILE_UPLOAD_MAX_MEMORY_SIZE = 1024 * 1024

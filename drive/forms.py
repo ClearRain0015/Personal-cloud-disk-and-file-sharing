@@ -14,6 +14,7 @@ class NameForm(forms.Form):
 
 class UploadForm(forms.Form):
     file = forms.FileField(label="文件", max_length=180)
+    confirm_executable = forms.BooleanField(required=False, label="上传 EXE 时确认文件来源可信")
 
 
 class FolderChoiceField(forms.ModelChoiceField):

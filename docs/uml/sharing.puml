@@ -35,6 +35,7 @@ alt 受控预览
 else 原件下载
   Visitor -> Share : POST 下载及 CSRF 凭证
   Share -> DB : 锁定文件与链接，复核文件版本、账号、权限和次数
+  Share -> Share : 复核内容策略及必要的下载确认
   Share -> Drive : 打开原件
   Share -> DB : 增加计数并提交访问记录
   Share --> Visitor : 流式附件
