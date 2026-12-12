@@ -34,6 +34,7 @@ INSTALLED_APPS = [
     "audit",
     "drive",
     "sharing",
+    "points",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",

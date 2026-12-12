@@ -1,6 +1,6 @@
 # 后端接口与前端接入手册
 
-适用版本为本地 `develop-modular` 阶段 1。路径以应用部署在站点根目录为例。本文记录浏览器可用的 HTTP 入口、表单字段、响应行为和 Django 模板上下文。
+适用版本为本地 `develop-modular` 阶段 2。路径以应用部署在站点根目录为例。本文记录浏览器可用的 HTTP 入口、表单字段、响应行为和 Django 模板上下文。
 
 ## 1. 前端接入方式
 
@@ -65,6 +65,65 @@ loadDrive();
 ~~~
 
 文件下载、上传和分享沿用后续章节列出的路由和表单。
+
+### 积分签到与容量兑换（v1）
+
+每日按上海时间零点换日，签到得 10 分。每次花 50 分永久增加 100 MiB，累计上限为 1 GiB。按整包兑换最多 10 次，共 1000 MiB。剩余的 24 MiB 不足一包。积分只影响总容量，单文件大小限制仍由上传配置决定。
+
+| 方法与路径 | URL 名称 | 接入说明 |
+| --- | --- | --- |
+| GET `/api/v1/points/` | `api:points` | 当前账号的余额、今日状态、兑换规则和可用于 POST 的 `csrf_token`。 |
+| GET `/api/v1/points/history/?page=1` | `api:points_history` | 本人签到和兑换流水，按流水 ID 倒序，每页 25 条。返回 `items`、`page`、`pages`、`total`，每一项与下方 `entry` 格式相同。 |
+| POST `/api/v1/points/check-in/` | `api:check_in` | 无需请求体。同一账号同一天只入账一次。签到流水的 `checkin_date` 为本地日期，`request_id` 为 null，`points` 为 10，`granted_bytes` 为 0。 |
+| POST `/api/v1/points/redeem/` | `api:redeem` | 使用 `application/json` 提交 `{"request_id":"7aff9ef8-0486-4fc3-92c3-97b8d54430a1"}`。服务端确定积分成本和扩容量。 |
+
+**余额概览示例**
+
+~~~json
+{
+  "today":"2026-12-12","checked_in":true,"balance":50,"redeemed_bytes":0,
+  "packs_left":10,"daily_points":10,"pack_cost":50,"pack_bytes":104857600,
+  "limit_bytes":1073741824,"can_redeem":true,"csrf_token":"示例令牌"
+}
+~~~
+
+**成功兑换示例**
+
+~~~json
+{
+  "created":true,
+  "entry":{
+    "id":6,"points":-50,"balance_after":0,"granted_bytes":104857600,
+    "request_id":"7aff9ef8-0486-4fc3-92c3-97b8d54430a1",
+    "checkin_date":null,"created_at":"2026-12-12T04:00:00Z"
+  }
+}
+~~~
+
+**处理重复提交**。一次兑换意图生成一个 UUID，提交前保存，重复点击、超时重试和刷新恢复时复用它。用户明确发起下一笔兑换时才换 UUID。首次成功和重复请求都返回 200，首次 `created=true`，同日重复签到或同账号重放已成功的兑换返回 `created=false` 与原流水。即使余额已经用尽或已到上限，也能取回原结果。`balance_after` 是当时的余额，操作后重新查询积分概览与 `/api/v1/drive/space/` 获取最新值。
+
+**同源调用示例**。先登录并从积分概览取得 CSRF 令牌。下方函数接收由调用方保存的兑换编号。
+
+~~~javascript
+async function redeemPack(requestId) {
+  const summary = await fetch("/api/v1/points/");
+  if (!summary.ok) throw new Error("请重新登录");
+  const {csrf_token} = await summary.json();
+  const response = await fetch("/api/v1/points/redeem/", {
+    method: "POST",
+    headers: {"Content-Type": "application/json", "X-CSRFToken": csrf_token},
+    body: JSON.stringify({request_id: requestId})
+  });
+  if (response.status === 403) throw new Error("请刷新页面后重试");
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error.message);
+  return data;
+}
+~~~
+
+所有积分接口要求登录。未登录返回 401，写请求缺失 CSRF 令牌可能先收到 Django 的 403 页面。兑换请求格式错误返回 400（`invalid_request_id`）或 415（`invalid_content_type`）。余额不足和超过整包上限均返回 409，错误码分别为 `insufficient_points`、`limit_reached`。失败的兑换不扣分、不占用请求编号。
+
+**页面和表单**。GET `/points/`（`points:index`）展示 `summary`、`space`、`page_obj` 和本页生成的 `request_id`。POST `/points/check-in/`（`points:check_in`）执行签到，POST `/points/redeem/`（`points:redeem`）提交隐藏字段 `request_id`。两者均使用 CSRF 表单令牌，处理后跳回积分中心。
 
 ### 页面与表单的通用请求与响应
 

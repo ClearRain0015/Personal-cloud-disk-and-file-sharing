@@ -18,6 +18,7 @@
           <a href="{% url 'home' %}">我的文件</a>
           <a href="{% url 'sharing:history' %}">分享记录</a>
           <a href="{% url 'drive:trash' %}">回收站</a>
+          <a href="{% url 'points:index' %}">积分中心</a>
           <a href="{% url 'audit:mine' %}">我的操作</a>
           {% if user.is_staff %}<a href="{% url 'operations:index' %}">运维</a>{% endif %}
           {% if perms.audit.view_auditlog %}<a href="{% url 'audit:history' %}">审计日志</a>{% endif %}

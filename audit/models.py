@@ -10,6 +10,8 @@ class Event(models.TextChoices):
     PROFILE_UPDATE = "profile_update", "更新资料"
     FOLDER_CREATE = "folder_create", "创建文件夹"
     FOLDER_DELETE = "folder_delete", "删除文件夹"
+    CHECK_IN = "check_in", "每日签到"
+    REDEEM = "redeem", "积分兑换容量"
     FILE_UPLOAD = "file_upload", "上传文件"
     FILE_DOWNLOAD = "file_download", "下载文件"
     FILE_DELETE = "file_delete", "删除文件"

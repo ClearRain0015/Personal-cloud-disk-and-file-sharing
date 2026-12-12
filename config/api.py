@@ -1,7 +1,10 @@
+import json
 from functools import wraps
 from uuid import UUID
 
+from django.core.exceptions import ValidationError
 from django.http import JsonResponse
+from django.middleware.csrf import get_token
 from django.urls import path
 from django.views.decorators.cache import never_cache
 
@@ -10,20 +13,21 @@ from audit.models import Event, Result
 from audit.services import record
 from drive.listing import directory_listing
 from drive.services import ensure_space
+from points import services as points
 
 
 def error(code, message, status):
     return JsonResponse({"error": {"code": code, "message": message}}, status=status)
 
 
-def read_endpoint(*, public=False):
+def endpoint(method="GET", *, public=False):
     def decorate(view):
         @never_cache
         @wraps(view)
         def wrapped(request):
-            if request.method != "GET":
-                response = error("method_not_allowed", "请使用 GET 请求。", 405)
-                response["Allow"] = "GET"
+            if request.method != method:
+                response = error("method_not_allowed", f"请使用 {method} 请求。", 405)
+                response["Allow"] = method
                 return response
             if not public and not request.user.is_authenticated:
                 return error("login_required", "请先登录。", 401)
@@ -32,7 +36,7 @@ def read_endpoint(*, public=False):
     return decorate
 
 
-@read_endpoint(public=True)
+@endpoint(public=True)
 def session(request):
     user = request.user
     return JsonResponse({
@@ -41,7 +45,7 @@ def session(request):
     })
 
 
-@read_endpoint()
+@endpoint()
 def space(request):
     current = ensure_space(request.user)
     return JsonResponse({
@@ -61,7 +65,7 @@ def page_info(page, items):
             "total": page.paginator.count}
 
 
-@read_endpoint()
+@endpoint()
 def folders(request):
     folder_id = request.GET.get("folder_id")
     if folder_id is not None:
@@ -90,8 +94,53 @@ def folders(request):
     })
 
 
+@endpoint()
+def points_summary(request):
+    return JsonResponse({**points.overview(request.user), "csrf_token": get_token(request)})
+
+
+def entry_info(entry):
+    return {
+        "id": entry.pk, "points": entry.points, "balance_after": entry.balance_after,
+        "granted_bytes": entry.granted_bytes, "request_id": entry.request_id,
+        "checkin_date": entry.checkin_date, "created_at": entry.created_at,
+    }
+
+
+@endpoint()
+def points_history(request):
+    page = points.history(request.user, request.GET.get("page"))
+    return JsonResponse(page_info(page, [entry_info(item) for item in page]))
+
+
+@endpoint("POST")
+def check_in(request):
+    entry, created = points.check_in(request)
+    return JsonResponse({"created": created, "entry": entry_info(entry)})
+
+
+@endpoint("POST")
+def redeem(request):
+    if request.content_type != "application/json":
+        return error("invalid_content_type", "请提交 JSON。", 415)
+    try:
+        payload = json.loads(request.body)
+        request_id = UUID(str(payload["request_id"]))
+    except (KeyError, TypeError, ValueError):
+        return error("invalid_request_id", "请提供有效的兑换请求 UUID。", 400)
+    try:
+        entry, created = points.redeem(request, request_id)
+    except ValidationError as exc:
+        return error(exc.code, exc.message, 409)
+    return JsonResponse({"created": created, "entry": entry_info(entry)})
+
+
 app_name = "api"
 urlpatterns = [
+    path("points/", points_summary, name="points"),
+    path("points/history/", points_history, name="points_history"),
+    path("points/check-in/", check_in, name="check_in"),
+    path("points/redeem/", redeem, name="redeem"),
     path("session/", session, name="session"),
     path("drive/space/", space, name="space"),
     path("drive/folders/", folders, name="folders"),
