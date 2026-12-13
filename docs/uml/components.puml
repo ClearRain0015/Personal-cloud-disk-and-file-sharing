@@ -4,7 +4,7 @@ skinparam componentStyle rectangle
 actor "浏览器" as Browser
 component "Nginx" as Nginx
 folder "应用静态资源" as Static
-node "Gunicorn / Django" {
+node "uWSGI / Django" {
   component "页面、同源 JSON API 与运维后台" as Web
   component accounts as Accounts
   component "points" as Points
@@ -14,11 +14,11 @@ node "Gunicorn / Django" {
   component audit as Audit
   component "Django auth / Session / ORM" as Django
 }
-database "MySQL 8.4 / InnoDB" as DB
+database "MySQL 8.x / InnoDB" as DB
 folder "私有文件存储" as Private
 Browser --> Nginx : HTTPS
 Nginx --> Static : 仅公开静态资源
-Nginx --> Web : Unix socket
+Nginx --> Web : uwsgi / Unix socket
 Web --> Accounts
 Web --> Drive
 Web --> Points

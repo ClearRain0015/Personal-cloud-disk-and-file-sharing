@@ -1,6 +1,7 @@
 [Unit]
-Description=Cloud Drive Django application
-After=network.target
+Description=Cloud Drive Django via uWSGI
+Wants=mysql.service
+After=network.target mysql.service
 
 [Service]
 Type=simple
@@ -10,7 +11,7 @@ WorkingDirectory=/opt/cloud-drive
 EnvironmentFile=/etc/cloud-drive/app.env
 RuntimeDirectory=cloud-drive
 RuntimeDirectoryMode=0750
-ExecStart=/opt/cloud-drive/.venv/bin/gunicorn --workers 3 --timeout 60 --bind unix:/run/cloud-drive/gunicorn.sock --umask 0007 config.wsgi:application
+ExecStart=/usr/bin/uwsgi --plugin python3 --virtualenv /opt/cloud-drive/.venv --module config.wsgi:application --socket /run/cloud-drive/uwsgi.sock --chmod-socket=660 --master --processes 2 --threads 1 --need-app --die-on-term --vacuum --harakiri 90 --buffer-size 16384 --disable-logging
 Restart=on-failure
 NoNewPrivileges=true
 PrivateTmp=true

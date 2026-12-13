@@ -4,7 +4,7 @@
 
 交付一个支持个人文件管理、单文件可控分享和操作审计的 Django 网盘。课程验收依据 MySQL 功能与安全测试、代码扫描，以及 Ubuntu 部署演练。
 
-技术栈为 Django 5.2、MySQL 8.x、Django Templates、本地私有存储、Gunicorn 和 Nginx。后续扩展包括文件夹共享、在线编辑和断点续传。
+技术栈为 Django 5.2、MySQL 8.x、Django Templates、本地私有存储、uWSGI 和 Nginx。后续扩展包括文件夹共享、在线编辑和断点续传。
 
 ## 角色与分工
 

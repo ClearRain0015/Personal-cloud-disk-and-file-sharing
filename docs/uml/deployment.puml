@@ -1,21 +1,37 @@
 @startuml
-title Ubuntu 生产部署
+title 课堂演示环境部署
+left to right direction
 node "浏览器" as Browser
-node "Ubuntu 服务器" as Server {
+cloud "GitHub\ndevelop-modular" as Git
+node "Ubuntu 22.04 LTS" {
   node "Nginx" as Proxy
-  node "systemd / Gunicorn" as Gunicorn {
-    artifact "Django WSGI" as App
+  node "uWSGI / Python 3.10" as Server {
+    artifact "Django 5.2 WSGI" as App
   }
-  component "systemd 每日维护" as Timer
-  database "MySQL 8.4" as DB
-  folder "STATIC_ROOT" as Static
-  folder "PRIVATE_STORAGE_ROOT" as Private
+  node "systemd 定时任务" {
+    component "Git 发布" as Update
+    component "证书续期" as Cert
+    component "文件扫描" as Scan
+    component "每日维护" as Timer
+  }
+  database "MySQL 8.0" as DB
+  folder "staticfiles" as Static
+  folder "/var/lib/cloud-drive" as Private
+  component "ClamAV / Tesseract" as Engine
 }
-Browser --> Proxy : 公网 HTTPS
-Proxy --> Gunicorn : Unix socket
-Proxy --> Static : 静态资源
-Timer --> DB : 重试删除、清理限流和过期会话
-Timer --> Private : 清理待删除文件
-App --> DB : 本地连接 / Django ORM
-App --> Private : 服务账号目录权限
+Browser --> Proxy : HTTPS 443
+Proxy --> Server : uwsgi 协议\n/run/cloud-drive/uwsgi.sock
+Proxy --> Static : /static/
+App --> DB : 本机 TCP 3306
+App --> Private : 私有文件
+Update --> Git : git fetch
+Update --> Server : 切换版本并重启
+Update --> Static : collectstatic
+Update --> DB : 备份与迁移
+Cert --> Proxy : HTTP-01 验证与重载
+Scan --> Engine : 病毒检测与 OCR
+Scan --> Private : 只读
+Scan --> DB : 检测状态
+Timer --> DB : 清理会话和限流记录
+Timer --> Private : 重试删除
 @enduml

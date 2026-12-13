@@ -14,7 +14,7 @@
 | --- | --- |
 | 浏览器 | Django Templates 输出 HTML，CSS 和原生 JavaScript 提供交互。后端表单负责校验，模板负责转义 |
 | Nginx | 公网 HTTPS 入口、HTTP 到 HTTPS 跳转、域名校验、请求大小限制、静态资源和日志过滤。通过只允许代理与应用访问的 Unix socket 转发 |
-| Gunicorn / Django | Gunicorn 运行 WSGI。Django 以 URL、表单、服务层、ORM 分层处理认证、所有权、分享和审计 |
+| uWSGI / Django | uWSGI 运行 WSGI。Django 以 URL、表单、服务层、ORM 分层处理认证、所有权、分享和审计 |
 | MySQL | MySQL 8.4 LTS、InnoDB、`utf8mb4`、严格 SQL 模式。存储用户、会话、文件元数据、分享、审计与限速计数。应用通过 Django ORM 访问，数据库只接受本地或授权私网连接 |
 | 私有文件系统 | 非 Web 根目录，应用服务账号通过受控存储接口读写。分为同一文件系统内的暂存目录与正式目录，便于原子移动。生产目录建议独立于代码和静态资源目录 |
 
@@ -109,7 +109,7 @@ manage.py
 | Django 5.2 LTS | Web、模板、ORM、表单、认证、密码哈希、会话、CSRF、测试。启动项目时锁定实际验证的补丁版本 |
 | `mysqlclient` | Django MySQL 后端驱动，按 Django 兼容版本选择。Ubuntu 构建时需 MySQL 客户端开发库、`pkg-config` 和编译工具 |
 | Pillow | 校验 JPEG/PNG 的可解码性与尺寸，重编码生成受控预览 |
-| Gunicorn | Ubuntu 生产 WSGI 服务器，作为 Linux 平台依赖 |
+| uWSGI | Ubuntu 生产 WSGI 服务器，作为 Linux 平台依赖 |
 | Bandit | 开发与 CI 的 Python 静态安全检查 |
 
 用 Python 标准库提供秘密随机数、令牌摘要及路径操作。开发 shell 与 systemd 分别注入运行配置，`.env.example` 仅提供变量及占位值。PlantUML 与 Java 用于生成图，属于文档工具。
@@ -124,7 +124,7 @@ manage.py
 | 4. 分享 | 单文件链接、过期与撤销、提取密码、预览和下载权限、原件次数、访问记录 | 分享场景、MySQL 并发计数和审计敏感信息检查通过 |
 | 5. 验收与部署 | 完成项目章程、SRS、SDD、威胁模型、测试计划与报告、Ubuntu 部署手册，按实现校准 UML 和追踪矩阵 | 功能和安全测试达标，部署检查和 Bandit 达标，备份恢复与 HTTPS 演练完成 |
 
-部署手册应覆盖专用 Linux 服务用户、MySQL 权限与迁移账号、私有存储权限、`collectstatic`、Nginx TLS 与代理、Gunicorn 的 systemd 启停及回滚。上线前应演练 MySQL 数据与私有文件的一致备份和恢复。
+部署手册应覆盖专用 Linux 服务用户、MySQL 权限与迁移账号、私有存储权限、`collectstatic`、Nginx TLS 与代理、uWSGI 的 systemd 启停及回滚。上线前应演练 MySQL 数据与私有文件的一致备份和恢复。
 
 ## 8. 测试与验收口径
 

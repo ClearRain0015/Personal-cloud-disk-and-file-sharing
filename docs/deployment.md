@@ -2,13 +2,40 @@
 
 示例以 Ubuntu 24.04、Python 3.12、MySQL 8.4 LTS 和独立域名 drive.example.com 为基线。将域名替换为实际 DNS 名称。防火墙对外开放 80/443，SSH 仅向运维来源开放，MySQL 只监听本机地址。
 
+## 课堂环境配置
+
+[部署图](uml/deployment.puml) 对应 2026-12-13 验收的云主机。后文的域名示例面向新主机，已有云主机使用 IP 证书，保留现有证书路径、80 端口验证目录及自动续期任务。
+
+| 项目 | 课堂环境 |
+| --- | --- |
+| 系统 | Ubuntu 22.04，Python 3.10，Nginx 1.18，uWSGI 2.0.20，MySQL 8.0 |
+| 入口 | HTTP 80 保留 ACME 验证路径，其他请求跳转到 HTTPS 443。静态资源由 Nginx 读取，动态请求由 uWSGI 的两个工作进程处理 |
+| 运行目录 | /opt/cloud-drive 指向当前版本，环境变量从 /etc/cloud-drive/app.env 注入。私有文件保存在 /var/lib/cloud-drive |
+| 后台任务 | cloud-drive-scan.timer 执行内容检测，cloud-drive-maintenance.timer 每日维护，certbot-ip.timer 在开机后和每 6 小时检查续期 |
+| 更新 | cloud-drive-update.timer 开机约 90 秒后开始检查，此后约每 5 分钟从 develop-modular 拉取可快进的提交。执行 systemctl start cloud-drive-update.service 可立即检查 |
+
+云端 Git 拉取超时时，发布任务会通过 GitHub 官方 API 核对提交号。若有新提交或无法核对，则重试 Git 拉取。只有 Git 拉取成功且提交可快进才会切换版本。可用 `journalctl -u cloud-drive-update.service -n 30 --no-pager` 查看结果。
+
+手动切换前记录 `readlink -f /opt/cloud-drive` 和 `cat /opt/cloud-drive/.revision`，备份 Nginx 站点、systemd 单元和同一时点的数据库与私有文件。发布任务仅自动备份数据库到 /var/backups/cloud-drive，不能替代文件备份。
+
+回滚时先停止 cloud-drive-update.timer，确认没有发布任务正在运行。若仅代码变更且数据库兼容，将 /opt/cloud-drive 链接切回记录的旧版本。若数据库不兼容，先暂停写入、扫描和维护，隔离验证同批次备份后再恢复数据及文件。若入口协议有变化，必须成对恢复 Nginx 配置和 systemd 单元。
+
+~~~bash
+sudo systemctl daemon-reload
+sudo nginx -t && sudo systemctl restart cloud-drive && sudo systemctl reload nginx
+sudo systemctl is-active cloud-drive nginx mysql
+sudo journalctl -u cloud-drive -n 20 --no-pager
+~~~
+
+检查 HTTPS 的 /api/v1/session/ 返回 200，验证登录、上传、下载和分享。恢复扫描和维护任务，确认远端已修复后再启动发布定时器。
+
 ## 1. 安装依赖与准备目录
 
 在干净的 Ubuntu 主机配置 [MySQL 官方 APT 仓库](https://dev.mysql.com/doc/mysql-apt-repo-quick-guide/en/)，选择 mysql-8.4-lts 软件源，再安装以下依赖。
 
 ~~~bash
 sudo apt update
-sudo apt install nginx mysql-server certbot python3.12-venv python3.12-dev \
+sudo apt install nginx uwsgi-core uwsgi-plugin-python3 mysql-server certbot python3.12-venv python3.12-dev \
   build-essential pkg-config libmysqlclient-dev
 sudo adduser --system --group --home /var/lib/cloud-drive cloud-drive
 sudo install -d -m 0750 /etc/cloud-drive
@@ -72,9 +99,9 @@ sudo systemd-run --wait --pipe --uid=cloud-drive \
 
 首次部署可用相同 EnvironmentFile 执行 manage.py createsuperuser 创建运维超级用户。运维后台为 /ops/，账号管理限超级用户，审计查看需要 audit.view_auditlog 权限。系统审计页为 /audit/。
 
-## 4. 启动 Gunicorn 与 Nginx
+## 4. 启动 uWSGI 与 Nginx
 
-将 [Gunicorn 服务及维护单元](../deploy/systemd/)复制到 /etc/systemd/system/，由 systemd 管理应用和每日清理。应用进程使用 cloud-drive 用户，Nginx 通过 www-data 组连接 Unix socket。私有目录权限为 0700，套接字组权限仅用于转发。
+将 [uWSGI 服务及维护单元](../deploy/systemd/)复制到 /etc/systemd/system/，由 systemd 管理应用和每日清理。应用进程使用 cloud-drive 用户，Nginx 通过 www-data 组连接 /run/cloud-drive/uwsgi.sock（0660）。使用与系统 Python 插件相同版本的解释器创建虚拟环境。Nginx 加载 uwsgi_params，通过 uwsgi_pass 转发给 config.wsgi:application。私有目录权限为 0700，套接字组权限仅用于转发。
 
 ~~~bash
 sudo install -m 0644 deploy/systemd/cloud-drive.service /etc/systemd/system/
@@ -104,7 +131,7 @@ sudo systemctl reload nginx
 
 ## 内容检测服务
 
-生产环境使用本机 clamd 的 Unix 套接字与 Tesseract。以 Ubuntu 24.04 为例，部署时先安装组件，再按本文的 systemd 环境执行迁移。病毒库由 freshclam 更新，确认首次同步成功后启动 clamd。将 /etc/clamav/clamd.conf 的 StreamMaxLength 和 MaxFileSize 调至至少 50M，MaxScanSize 至少 100M，启用 AlertExceedsMax，确保 cloud-drive 账号可访问套接字。部署目录使用 /opt/cloud-drive，私有文件留在 /var/lib/cloud-drive。
+生产环境使用本机 clamd 的 Unix 套接字与 Tesseract。以 Ubuntu 24.04 为例，部署时先安装组件，再按本文的 systemd 环境执行迁移。病毒库由 freshclam 更新，确认首次同步成功后启动 clamd。将 /etc/clamav/clamd.conf 的 StreamMaxLength 和 MaxFileSize 调至至少 50M，MaxScanSize 至少 100M，启用 AlertExceedsMax，确保 cloud-drive 账号可访问套接字。若 clamd 默认关闭版本查询，在本机套接字上启用 EnableVersionCommand，扫描器需要读取病毒库版本。部署目录使用 /opt/cloud-drive，私有文件留在 /var/lib/cloud-drive。
 
 ~~~bash
 sudo apt install clamav-daemon clamav-freshclam tesseract-ocr tesseract-ocr-chi-sim tesseract-ocr-eng
@@ -138,7 +165,7 @@ sudo systemctl start cloud-drive
 ~~~
 
 - 使用不同账号核对文件归属、分享历史权限和审计日志，使用匿名访客核对提取密码、撤销及下载限次。
-- 在 HTTPS 浏览器确认 Session Cookie 安全属性。核对 Nginx 日志、审计 IP 以及 Gunicorn 套接字的属组与权限。
+- 在 HTTPS 浏览器确认 Session Cookie 安全属性。核对 Nginx 日志、审计 IP 以及 uWSGI 套接字的属组与权限。
 - 运行 `python manage.py check_drive_usage` 可只读核对所有已初始化网盘的已用字节与文件元数据。正常、回收站和待清理文件计入合计。输出 `checked` 和 `differences`；发现差额时列出账号 ID、登记字节和文件合计，并以非零状态退出。命令不会修正配额或扫描磁盘内容。
 - 日常维护由 cloud-drive-maintenance.timer 重试待清理文件并删除过期会话和限速窗口。清理孤儿文件前先停应用和维护任务，再用同一环境执行 manage.py maintain_cloud_drive --prune-orphans-offline。
 - 一致备份可在维护窗口停写，再生成 MySQL 逻辑备份和私有存储归档，连同版本与权限清单保存到访问受限的备份位置。演练恢复时将同一批次的数据库和文件恢复到隔离环境，验证文件完整、授权仍生效、配额与日志一致。

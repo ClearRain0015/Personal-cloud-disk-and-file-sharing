@@ -17,7 +17,7 @@
         <mxCell id="static" value="静态资源  /  static" style="rounded=1;arcSize=15;align=center;fillColor=#F1F4F8;strokeColor=#8091AA;fontSize=15;strokeWidth=1.5;whiteSpace=wrap;verticalAlign=middle;fontColor=#18334C;fontFamily=Microsoft YaHei;" vertex="1" parent="1">
           <mxGeometry x="880" y="200" width="235" height="55" as="geometry"/>
         </mxCell>
-        <mxCell id="app" value="Gunicorn  /  Django 路由、Session 与 CSRF&#xa;页面表单  ·  /api/v1/  ·  /ops/" style="rounded=1;arcSize=15;align=center;fillColor=#EAF2FF;strokeColor=#5485D0;fontSize=15;strokeWidth=1.5;whiteSpace=wrap;verticalAlign=middle;fontColor=#18334C;fontFamily=Microsoft YaHei;" vertex="1" parent="1">
+        <mxCell id="app" value="uWSGI  /  Django 路由、Session 与 CSRF&#xa;页面表单  ·  /api/v1/  ·  /ops/" style="rounded=1;arcSize=15;align=center;fillColor=#EAF2FF;strokeColor=#5485D0;fontSize=15;strokeWidth=1.5;whiteSpace=wrap;verticalAlign=middle;fontColor=#18334C;fontFamily=Microsoft YaHei;" vertex="1" parent="1">
           <mxGeometry x="260" y="315" width="640" height="72" as="geometry"/>
         </mxCell>
         <mxCell id="accounts" value="accounts&#xa;账号、登录与限流" style="rounded=1;arcSize=15;align=center;fillColor=#E1F6F1;strokeColor=#339887;fontSize=15;strokeWidth=1.5;whiteSpace=wrap;verticalAlign=middle;fontColor=#18334C;fontFamily=Microsoft YaHei;" vertex="1" parent="1">
@@ -38,7 +38,7 @@
         <mxCell id="files" value="私有存储&#xa;暂存区与正式文件" style="rounded=1;arcSize=15;align=center;fillColor=#F1F4F8;strokeColor=#8091AA;fontSize=15;strokeWidth=1.5;whiteSpace=wrap;verticalAlign=middle;fontColor=#18334C;fontFamily=Microsoft YaHei;" vertex="1" parent="1">
           <mxGeometry x="825" y="610" width="255" height="75" as="geometry"/>
         </mxCell>
-        <mxCell id="db" value="MySQL 8.4  /  InnoDB&#xa;用户与会话、文件元数据、分享规则、积分账户、流水与审计" style="rounded=1;arcSize=15;align=center;fillColor=#F1F4F8;strokeColor=#8091AA;fontSize=15;strokeWidth=1.5;whiteSpace=wrap;verticalAlign=middle;fontColor=#18334C;fontFamily=Microsoft YaHei;" vertex="1" parent="1">
+        <mxCell id="db" value="MySQL 8.x  /  InnoDB&#xa;用户与会话、文件元数据、分享规则、积分账户、流水与审计" style="rounded=1;arcSize=15;align=center;fillColor=#F1F4F8;strokeColor=#8091AA;fontSize=15;strokeWidth=1.5;whiteSpace=wrap;verticalAlign=middle;fontColor=#18334C;fontFamily=Microsoft YaHei;" vertex="1" parent="1">
           <mxGeometry x="180" y="740" width="630" height="74" as="geometry"/>
         </mxCell>
         <mxCell id="maint" value="systemd 定时维护&#xa;重试删除与过期清理" style="rounded=1;arcSize=15;align=center;fillColor=#F1F4F8;strokeColor=#8091AA;fontSize=15;strokeWidth=1.5;whiteSpace=wrap;verticalAlign=middle;fontColor=#18334C;fontFamily=Microsoft YaHei;" vertex="1" parent="1">
