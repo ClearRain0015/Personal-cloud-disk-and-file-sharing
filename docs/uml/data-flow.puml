@@ -1,34 +1,37 @@
 @startuml
 title 数据流图与信任边界
 left to right direction
-rectangle "所有者 / 共享访客" as Browser
-rectangle "审计管理员" as Auditor
-rectangle "运维人员" as Ops
-
+rectangle "浏览器\n所有者、访客、审计员" as Browser
 rectangle "公网入口" {
-  rectangle "Nginx / HTTPS" as Proxy
+ rectangle "Nginx" as Proxy
 }
 rectangle "应用运行环境" {
-  rectangle "Django 认证、授权及业务服务" as App
-  rectangle "环境变量 / 服务配置" as Secrets
+ rectangle "uWSGI 与 Django\n认证、授权、分享与兑换" as App
+ rectangle "scan_content\n文件检查与复核" as Worker
 }
 rectangle "数据区" {
-  database "MySQL\n用户、会话、文件与分享\n积分账户、流水、配额与审计" as DB
-  folder "私有文件\n暂存区和正式区" as Files
+ database "MySQL\n用户、会话、分享、配额\n积分流水、检测状态与审计" as DB
+ folder "私有存储\n暂存区与原件" as Files
 }
-folder "应用静态资源" as Static
-
-Browser --> Proxy : B1 凭据、上传、分享与兑换编号
-Auditor --> Proxy : B1 审计查询
-Proxy --> Browser : B1 / B6 JSON、受控预览与附件
-Proxy --> Auditor : B1 / B6 审计结果
-Proxy --> App : B2 过滤后的代理请求
-App --> Proxy : B2 业务响应
-Proxy --> Static : 读取公开资源
-App <--> DB : B3 ORM 数据、事务和审计
-App <--> Files : B4 受控写入及读取
-Ops --> Secrets : B5 受限配置与发布
-Ops --> DB : B5 迁移、容量核对与备份
-Ops --> Files : B5 备份与恢复
-Secrets --> App : 进程配置
+rectangle "本机检测进程" {
+ rectangle "ClamAV" as AV
+ rectangle "Tesseract" as OCR
+}
+rectangle "运维人员" as Ops
+rectangle "发布任务" as Deploy
+cloud "GitHub" as Git
+folder "静态资源" as Static
+Browser --> Proxy : B1 登录、文件、令牌与请求编号
+Proxy --> Browser : B6 页面、JSON、预览与附件
+Proxy <--> App : B2 本机套接字
+Proxy --> Static : 公开资源
+App <--> DB : B3 授权、事务与审计
+App <--> Files : B4 暂存和授权读取
+Worker <--> DB : B3 规则、状态与复核记录
+Worker --> Files : B4 只读
+Worker <--> AV : B7 文件流与检测结果
+Worker <--> OCR : B7 图像与提取文本
+Ops --> Deploy : B5 受限配置和发布
+Deploy --> App : B5 版本切换
+Deploy <--> Git : B8 拉取分支与核对版本
 @enduml

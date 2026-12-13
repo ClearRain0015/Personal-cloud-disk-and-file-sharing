@@ -1,0 +1,100 @@
+@startuml
+title 网盘核心类与协作关系
+hide empty members
+skinparam classAttributeIconSize 0
+skinparam nodesep 32
+skinparam ranksep 48
+class User <<Django>> {
+  +id : int
+  +username : str
+  +check_password(raw_password) : bool
+  +has_perm(perm) : bool
+}
+class DriveSpace <<Model>> {
+  +used_bytes : int
+  +quota_bytes : int
+}
+class Folder <<Model>> {
+  +id : UUID
+  +name : str
+  +name_key : str
+}
+class StoredFile <<Model>> {
+  +id : UUID
+  +storage_key : UUID
+  +display_name : str
+  +size_bytes : int
+  +share_version : int
+  +status : FileStatus
+}
+class ShareLink <<Model>> {
+  +id : UUID
+  +token_hash : str
+  +file_share_version : int
+  +download_count : int
+  +expires_at : datetime
+  +active_at(now) : bool
+  +file_is_shareable : bool {readOnly}
+}
+class ShareAccessLog <<Model>> {
+  +action : str
+  +ip : IPAddress
+}
+class Scan <<Model>> {
+  +sha256 : str
+  +state : State
+  +policy : str
+  +findings : JSON
+  +retry_at : datetime
+}
+class Rule <<Model>> {
+  +kind : str
+  +value : str
+  +action : State
+  +enabled : bool
+  +clean()
+}
+class Policy {
+  +version : str
+  +inspect(text, name) : tuple
+  +check_name(name)
+}
+class PointsAccount <<Model>> {
+  +balance : int
+  +redeemed_bytes : int
+}
+class "points.Entry" as Entry <<Model>> {
+  +points : int
+  +balance_after : int
+  +checkin_date : date
+  +request_id : UUID
+  +granted_bytes : int
+}
+class AuditLog <<Model>> {
+  +event : str
+  +object_id : str
+  +result : str
+  +created_at : datetime
+}
+User "1" -- "0..1" DriveSpace : 空间
+User "1" -- "0..1" PointsAccount : 账户
+PointsAccount "1" -- "0..*" Entry : 流水
+User "0..1" -- "0..*" AuditLog : 操作者
+User "1" -- "0..*" StoredFile : 所有者
+User "1" -- "0..*" Folder : 所有者
+DriveSpace "0..1" -- "1" Folder : 根目录
+Folder "0..1" -- "0..*" Folder : 上级
+Folder "0..1" -- "0..*" StoredFile : 当前目录
+StoredFile "1" -- "0..*" ShareLink : 分享
+ShareLink "1" -- "0..*" ShareAccessLog : 访问
+StoredFile "1" -- "0..1" Scan : 检测
+Policy ..> Rule : 使用启用的规则值
+class "content_safety.services" as Safety <<module>> {
+  +state_for(stored, rules)
+  +require_access(stored, sharing, recipient_id)
+  +scan_one(file, rules)
+}
+Safety ..> Scan : 更新
+Safety ..> Policy : 匹配
+Safety ..> StoredFile : 检查
+@enduml

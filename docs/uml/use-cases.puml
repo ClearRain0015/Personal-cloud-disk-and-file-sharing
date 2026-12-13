@@ -5,6 +5,7 @@ actor "注册用户 / 所有者" as Owner
 actor "共享访客" as Guest
 actor "审计管理员" as Auditor
 actor "超级用户" as Admin
+actor "内容运维人员" as Reviewer
 rectangle "个人网盘与可控文件共享系统" {
   usecase "注册、登录与管理资料" as Account
   usecase "管理文件和文件夹" as Drive
@@ -19,6 +20,9 @@ rectangle "个人网盘与可控文件共享系统" {
   usecase "打开共享并验证规则" as Access
   usecase "预览受支持的文件" as Preview
   usecase "下载经授权的原件" as Download
+  usecase "查询检测结果与重复提示" as Inspect
+  usecase "确认风险下载" as Confirm
+  usecase "维护规则与安排复检" as Review
   usecase "查看系统审计" as Audit
 }
 Owner --> Account
@@ -36,4 +40,7 @@ Guest --> Download
 Preview ..> Access : <<include>>
 Download ..> Access : <<include>>
 Auditor --> Audit
+Owner --> Inspect
+Reviewer --> Review
+Confirm ..> Download : <<extend>>
 @enduml

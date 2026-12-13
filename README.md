@@ -22,7 +22,7 @@ Personal Cloud Drive and Controlled File Sharing System
 ## 架构
 
 ~~~text
-浏览器 ── HTTPS ── Nginx ── Unix socket ── Gunicorn / Django
+浏览器 ── HTTPS ── Nginx ── Unix socket ── uWSGI / Django
                      │                         ├── Django ORM ── MySQL
                      └── 应用静态资源            └── 文件服务 ── 私有存储
 ~~~
@@ -54,7 +54,7 @@ python manage.py check --deploy --settings=config.settings.prod
 python -m bandit -r config accounts drive sharing audit points content_safety -ll
 ~~~
 
-生产配置需要真实域名、密钥及绝对私有目录路径。按 [Ubuntu 部署手册](docs/deployment.md)安装 Nginx、Gunicorn 与 MySQL，并配置 HTTPS、数据库角色、静态目录和 systemd 服务。
+生产配置需要与证书匹配的域名或公网 IP、密钥及绝对私有目录路径。按 [Ubuntu 部署手册](docs/deployment.md)安装 Nginx、uWSGI 与 MySQL，并配置 HTTPS、数据库角色、静态目录和 systemd 服务。
 
 ## 课程资料
 
@@ -63,9 +63,9 @@ python -m bandit -r config accounts drive sharing audit points content_safety -l
 | [后端接口与前端接入手册](docs/backend-interfaces.md) | 同源 JSON、页面表单、文件下载与前端调用示例 |
 | [项目章程](docs/project-charter.md) | 范围、角色与阶段交付 |
 | [需求规格 SRS](docs/srs.md) | 功能、非功能与安全需求 |
-| [系统设计 SDD](docs/sdd.md) | 模块、数据模型、事务、业务流程与 UML |
+| [系统设计 SDD](docs/sdd.md) | 模块、[类图](docs/uml/classes.svg)、事务、业务流程与安全设计 |
 | [实施计划](docs/implementation-plan.md) | 第一阶段通过评审的实施路线 |
-| [威胁模型](docs/threatmodel.md) | 数据流、信任边界、STRIDE 和安全追踪 |
-| [测试计划](docs/test-plan.md)与[报告](docs/test-report.md) | 测试方法、证据和部署验收状态 |
+| [威胁模型](docs/threatmodel.md) | [信任边界图](docs/uml/data-flow.svg)、21 项 STRIDE 风险及验证状态 |
+| [测试计划](docs/test-plan.md)与[报告](docs/test-report.md) | [66 条用例明细](docs/test-cases.md)、[自动化执行索引](docs/test-evidence.md)与验收状态 |
 
 main 保存项目说明及通过验收的版本。develop-modular 以模块化 MySQL 版本为基础，集成来自原 develop 的特色功能。
