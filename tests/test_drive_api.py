@@ -96,6 +96,27 @@ class DriveApiTests(PrivateStorageMixin, TestCase):
         last = self.client.get(url, {"page": 99}).json()["files"]
         self.assertEqual((last["page"], last["pages"], last["total"], len(last["items"])), (2, 2, 26, 1))
 
+        reversed_page = self.client.get(url, {"directories": 2, "sort": "reverse"}).json()
+        self.assertEqual([item["name"] for item in reversed_page["folders"]["items"]], ["dir-00"])
+
+    def test_sorting_files_and_search(self):
+        self.client.force_login(self.owner)
+        root = services.ensure_space(self.owner).root_folder
+        upload(self.client, root, "b.txt", content=b"x")
+        upload(self.client, root, "a.txt", content=b"aaa")
+        upload(self.client, root, "c.txt", content=b"cc")
+        for sort, names in [
+            ("name", "abc"), ("reverse", "cba"), ("largest", "acb"), ("smallest", "bca"),
+            ("oldest", "bac"), ("recent", "cab"), ("invalid", "cab"),
+        ]:
+            with self.subTest(sort=sort):
+                params = {"sort": sort, "q": ".txt"}
+                expected = [f"{name}.txt" for name in names]
+                data = self.client.get(reverse("api:folders"), params).json()
+                self.assertEqual([item["name"] for item in data["files"]["items"]], expected)
+                html = self.client.get(reverse("drive:index"), params)
+                self.assertEqual([item.display_name for item in html.context["page_obj"]], expected)
+
     def test_foreign_missing_and_invalid_folder(self):
         self.client.force_login(self.owner)
         url = reverse("api:folders")

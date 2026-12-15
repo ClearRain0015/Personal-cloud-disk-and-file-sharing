@@ -1,40 +1,80 @@
-{% load static %}
+{% load static l10n %}
 <!doctype html>
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}我的网盘{% endblock %} · 方寸网盘</title>
+  <title>{% block title %}我的文件{% endblock %}</title>
+  <link rel="icon" href="{% static 'mark.svg' %}">
+  <script src="{% static 'theme.js' %}"></script>
   <link rel="stylesheet" href="{% static 'app.css' %}">
+  <script src="{% static 'app.js' %}" defer></script>
   {% block head %}{% endblock %}
 </head>
-<body>
+<body class="{% if login_page or registration %}auth{% elif user.is_authenticated %}workspace{% else %}guest{% endif %}">
   <a class="skip-link" href="#main">跳至内容</a>
-  <header class="site-header">
-    <div class="header-content">
-      <a class="brand" href="{% url 'home' %}"><span class="brand-mark" aria-hidden="true"></span>方寸网盘</a>
+  {% if login_page or registration %}
+    {% include 'theme.html' %}
+    <div class="artwork" aria-hidden="true"><img src="{% static 'orbit.webp' %}" alt=""></div>
+  {% else %}
+    <header class="topbar">
+      <a class="brand" href="{% url 'home' %}" aria-label="首页"><img src="{% static 'mark.svg' %}" width="41" height="41" alt=""></a>
+      {% if user.is_authenticated %}
+        <button type="button" class="icon-btn nav-toggle" aria-label="主导航" aria-controls="sidebar" aria-expanded="false">{% include 'icon.html' with name='Menu' only %}</button>
+        <form role="search" class="search" method="get" action="{% if not folder %}{% url 'drive:index' %}{% endif %}">
+          <button aria-label="搜索" type="submit">{% include 'icon.html' with name='Search' only %}</button>
+          <input type="search" id="search-query" name="q" value="{{ query }}" placeholder="搜索全部文件" aria-label="搜索文件" maxlength="120">
+          <kbd>/</kbd>
+        </form>
+        <a class="check-in" href="{% url 'points:index' %}">{% include 'icon.html' with name='CalendarCheck' only %}每日签到</a>
+        {% include 'theme.html' %}
+        <details class="menu account">
+          <summary aria-label="账号菜单"><span class="avatar">{{ user.username|first|upper }}</span><b>{{ user.username }}</b>{% include 'icon.html' with name='ChevronDown' only %}</summary>
+          <div class="dropdown">
+            <a href="{% url 'accounts:profile' %}">{% include 'icon.html' with name='UserRound' only %}个人资料</a>
+            <a href="{% url 'accounts:password' %}">{% include 'icon.html' with name='KeyRound' only %}修改密码</a>
+            <form method="post" action="{% url 'accounts:logout' %}">
+              {% csrf_token %}<button type="submit">{% include 'icon.html' with name='LogOut' only %}退出登录</button>
+            </form>
+          </div>
+        </details>
+      {% else %}
+        {% include 'theme.html' %}
+        <a href="{% url 'accounts:login' %}">登录</a>
+        <a class="button" href="{% url 'accounts:register' %}">注册</a>
+      {% endif %}
+    </header>
+    {% if user.is_authenticated %}
+    {% with ns=request.resolver_match.namespace current=request.resolver_match.url_name %}
+    <aside id="sidebar">
       <nav aria-label="主导航">
-        {% if user.is_authenticated %}
-          <a href="{% url 'home' %}">我的文件</a>
-          <a href="{% url 'sharing:history' %}">分享记录</a>
-          <a href="{% url 'drive:trash' %}">回收站</a>
-          <a href="{% url 'points:index' %}">积分中心</a>
-          <a href="{% url 'audit:mine' %}">我的操作</a>
-          {% if user.is_staff %}<a href="{% url 'operations:index' %}">运维</a>{% endif %}
-          {% if perms.audit.view_auditlog %}<a href="{% url 'audit:history' %}">审计日志</a>{% endif %}
-          <a href="{% url 'accounts:profile' %}">个人资料</a>
-          <form method="post" action="{% url 'accounts:logout' %}">
-            {% csrf_token %}<button class="plain" type="submit">退出</button>
-          </form>
-        {% else %}
-          <a href="{% url 'accounts:login' %}">登录</a>
-          <a href="{% url 'accounts:register' %}">注册</a>
-        {% endif %}
+        <h2>文件管理</h2>
+        <a href="{% url 'home' %}" {% if ns == 'drive' and current != 'trash' %}aria-current="page"{% endif %}>{% include 'icon.html' with name='FolderClosed' only %}我的文件</a>
+        <a href="{% url 'sharing:history' %}" {% if ns == 'sharing' %}aria-current="page"{% endif %}>{% include 'icon.html' with name='Share2' only %}分享记录</a>
+        <a href="{% url 'drive:trash' %}" {% if current == 'trash' %}aria-current="page"{% endif %}>{% include 'icon.html' with name='Trash2' only %}回收站</a>
+        <h2>个人中心</h2>
+        <a href="{% url 'points:index' %}" {% if ns == 'points' %}aria-current="page"{% endif %}>{% include 'icon.html' with name='Coins' only %}积分中心</a>
+        <a href="{% url 'audit:mine' %}" {% if ns == 'audit' and current == 'mine' %}aria-current="page"{% endif %}>{% include 'icon.html' with name='History' only %}我的操作</a>
+        <a href="{% url 'accounts:profile' %}" {% if ns == 'accounts' %}aria-current="page"{% endif %}>{% include 'icon.html' with name='UserRound' only %}个人资料</a>
+        {% if user.is_staff %}<a href="{% url 'operations:index' %}">{% include 'icon.html' with name='Settings' only %}运维</a>{% endif %}
+        {% if perms.audit.view_auditlog %}<a href="{% url 'audit:history' %}" {% if ns == 'audit' and current == 'history' %}aria-current="page"{% endif %}>{% include 'icon.html' with name='ShieldCheck' only %}审计日志</a>{% endif %}
       </nav>
-    </div>
-  </header>
-  <main id="main" class="main">
-    {% for message in messages %}<p class="notice {{ message.tags }}" role="status">{{ message }}</p>{% endfor %}
+      {% if space %}
+      <section class="usage">
+        <div>{% include 'icon.html' with name='HardDrive' only %}存储空间 <a href="{% url 'points:index' %}">扩容 {% include 'icon.html' with name='ArrowUpRight' only %}</a></div>
+        <progress aria-label="已使用的存储空间" value="{{ space.used_bytes|unlocalize }}" max="{{ space.quota_bytes|unlocalize }}"></progress>
+        <b>{{ space.used_bytes|filesizeformat }}</b> / {{ space.quota_bytes|filesizeformat }}
+      </section>
+      {% endif %}
+    </aside>
+    <div class="shade"></div>
+    {% endwith %}
+    {% endif %}
+  {% endif %}
+  <main id="main">
+    {% for message in messages %}
+      <p class="notice flash {{ message.tags }}" role="status">{{ message }}<button type="button" class="icon-btn" aria-label="关闭提示">{% include 'icon.html' with name='X' only %}</button></p>
+    {% endfor %}
     {% block content %}{% endblock %}
   </main>
 </body>

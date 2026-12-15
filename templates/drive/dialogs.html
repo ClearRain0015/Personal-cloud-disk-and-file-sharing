@@ -1,0 +1,24 @@
+<dialog id="upload" aria-labelledby="upload-title">
+  <form method="post" action="{% url 'drive:upload' folder.pk %}" enctype="multipart/form-data">
+    {% csrf_token %}
+    <div class="heading"><h2 id="upload-title">上传文件</h2><button type="button" class="icon-btn" data-close aria-label="关闭">{% include 'icon.html' with name='X' only %}</button></div>
+    <label class="drop-zone">
+      {% include 'icon.html' with name='CloudUpload' only %}<strong id="chosen">点击选择文件，或拖放到这里</strong>
+      <span>JPG、PNG、TXT、PDF、DOCX、XLSX、ZIP、EXE</span>
+      <input type="file" id="upload-file" name="file" accept=".jpg,.jpeg,.png,.txt,.pdf,.docx,.xlsx,.zip,.exe" required>
+    </label>
+    <p id="upload-error" role="alert" hidden></p>
+    <label class="notice warning" hidden><input type="checkbox" name="confirm_executable"> 我已核实此 EXE 文件的来源，确认上传</label>
+    <footer><button type="button" class="button" data-close>取消</button><button class="button primary" type="submit">{% include 'icon.html' with name='Upload' only %}上传</button></footer>
+  </form>
+</dialog>
+<dialog id="create" aria-labelledby="create-title">
+  <form method="post" action="{% url 'drive:create_folder' folder.pk %}">
+    {% csrf_token %}
+    <div class="heading"><h2 id="create-title">新建文件夹</h2><button type="button" class="icon-btn" data-close aria-label="关闭">{% include 'icon.html' with name='X' only %}</button></div>
+    <label for="folder-name">文件夹名称</label>
+    <input id="folder-name" name="name" maxlength="180" required autofocus autocomplete="off">
+    <footer><button type="button" class="button" data-close>取消</button><button class="button primary" type="submit">创建</button></footer>
+  </form>
+</dialog>
+<div id="drag-hint" hidden>{% include 'icon.html' with name='CloudUpload' only %}松开鼠标，准备上传到「{{ folder.name }}」</div>

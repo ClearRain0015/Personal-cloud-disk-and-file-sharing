@@ -5,7 +5,7 @@
     {% elif not share.file_is_shareable %}<strong class="danger">文件已失效</strong>
     {% elif share.expires_at <= now %}<strong>已过期</strong>
     {% else %}
-      <form method="post" action="{% url 'sharing:revoke' share.pk %}">
+      <form method="post" data-confirm="撤销后，原链接将无法继续访问。确认撤销分享？" action="{% url 'sharing:revoke' share.pk %}">
         {% csrf_token %}<input type="hidden" name="return_to" value="delivery">
         <button class="button danger" type="submit">撤销分享</button>
       </form>

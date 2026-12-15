@@ -2,10 +2,12 @@
 {% block title %}分享已创建{% endblock %}
 {% block content %}
 <section class="panel form-panel">
-  <h1>分享已创建</h1>
+  <h1>{% include 'icon.html' with name='CircleCheck' only %}分享已创建</h1>
   <p class="file-name">{{ share.file.display_name }}</p>
   <label for="share-address">复制完整链接</label>
-  <input id="share-address" type="url" readonly value="{{ address }}">
+  <div class="copy"><input id="share-address" type="url" readonly value="{{ address }}">
+    <button class="button primary" id="copy-link">{% include 'icon.html' with name='Copy' only %}<span aria-live="polite">复制链接</span></button>
+  </div>
   <p class="subtle">链接只在此处显示，有效至 {{ share.expires_at|date:"Y-m-d H:i" }}。</p>
   {% if share.delivery %}
     <p>请将上方链接发给 <strong>{{ share.recipient.username }}</strong>。对方下载并确认收到后，交付单会显示签收时间。</p>

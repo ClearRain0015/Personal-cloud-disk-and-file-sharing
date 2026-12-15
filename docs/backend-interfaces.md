@@ -16,7 +16,7 @@
 | --- | --- | --- |
 | GET `/api/v1/session/` | `api:session` | 查询登录状态。匿名返回 `{"authenticated":false,"user":null}`；登录后如 `{"authenticated":true,"user":{"id":7,"username":"lin"}}`。两者都是 200。 |
 | GET `/api/v1/drive/space/` | `api:space` | 查询本人空间。返回根目录 UUID、总配额、已用和可用字节。新账号首次读取会初始化根目录和默认配额。 |
-| GET `/api/v1/drive/folders/` | `api:folders` | 列出本人根目录。可选 `folder_id` 指定子目录，`page` 翻文件页，`directories` 翻文件夹页，`q` 按文件名搜索。 |
+| GET `/api/v1/drive/folders/` | `api:folders` | 列出本人根目录。可选 `folder_id` 指定子目录，`page` 翻文件页，`directories` 翻文件夹页，`q` 按文件名搜索，`sort` 指定排序。 |
 
 **空间示例**（剩余量为总配额减去已用量）
 
@@ -41,7 +41,7 @@
 }
 ~~~
 
-`trail` 按根目录到当前目录排列。子目录条目与 `folder` 的字段相同。文件夹按名称排序，文件按创建时间倒序排列。两组列表独立分页，每页 25 条，页码从 1 开始；非整数取第一页，整数超出范围取最后一页。空列表的 `pages` 为 1。提供非空 `q` 时在本人全部可用文件中搜索，`folders.items` 为空，文件的 `folder_id` 可用于定位。后端会去掉查询词首尾空白，再取前 120 个字符。
+`trail` 按根目录到当前目录排列。子目录条目与 `folder` 的字段相同。网页与 JSON 接口共用 `sort` 参数。默认值 `default` 或无效值按文件夹名称升序、文件创建时间倒序排列。`name` 和 `reverse` 按名称升序和降序排列，`recent` 和 `oldest` 按创建时间倒序和升序排列。`largest` 和 `smallest` 按文件大小降序和升序排列，文件夹仍按名称升序排列。排序先于分页。两组列表独立分页，每页 25 条，页码从 1 开始；非整数取第一页，整数超出范围取最后一页。空列表的 `pages` 为 1。提供非空 `q` 时在本人全部可用文件中搜索，`folders.items` 为空，文件的 `folder_id` 可用于定位。后端会去掉查询词首尾空白，再取前 120 个字符。
 
 这三个入口使用 GET。受保护接口的会话失效时返回 401，示例为 `{"error":{"code":"login_required","message":"请先登录。"}}`。目录编号格式错误返回 400（`invalid_folder_id`），目录不存在或不属于当前用户返回 404（`folder_not_found`）。其他方法到达视图时返回 405（`method_not_allowed`，`Allow: GET`）；缺少 CSRF 令牌的写请求可能先由站点中间件返回 403。
 
@@ -191,7 +191,7 @@ HTTP 表中列的是业务用法。Django 通用页面可额外处理 HEAD/OPTIO
 
 | 方法和路径 | URL 名称 | 参数 | 响应 |
 | --- | --- | --- | --- |
-| GET `/drive/` | `drive:index` | 可选 query `q`、`page`（文件）、`directories`（文件夹）。 | `200` 根目录、列表或搜索结果。首次进入可初始化根目录。 |
+| GET `/drive/` | `drive:index` | 可选 query `q`、`page`（文件）、`directories`（文件夹）、`sort`（排序）。 | `200` 根目录、列表或搜索结果。首次进入可初始化根目录。 |
 | GET `/drive/folder/{folder_id}/` | `drive:folder` | 同上。 | `200` 指定目录或搜索结果。 |
 | POST `/drive/folder/{folder_id}/create/` | `drive:create_folder` | `name`，最长 180 字符，在该父目录下子文件夹重名时失败。 | 成功 `302` 回父目录。校验错误 `400` 表单。 |
 | POST `/drive/folder/{folder_id}/delete/` | `drive:delete_folder` | 空正文表单。操作对象为非根空目录。 | 成功 `302` 到父目录。目录非空或为根目录时 `302` 回原目录，附错误提示。 |

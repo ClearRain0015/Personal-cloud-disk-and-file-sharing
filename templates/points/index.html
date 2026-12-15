@@ -2,8 +2,9 @@
 {% block title %}积分中心{% endblock %}
 {% block content %}
 <h1>积分中心</h1>
-<section class="panel">
-  <h2>可用积分 {{ summary.balance }}</h2>
+<div class="rewards">
+<section class="panel balance">
+  <h2>{% include 'icon.html' with name='Coins' only %}可用积分 <b>{{ summary.balance }}</b></h2>
   <div class="drive-tools">
     {% if summary.checked_in %}
       <strong>今天已签到</strong>
@@ -15,7 +16,9 @@
     {% endif %}
     <span class="subtle">每天北京时间零点更新</span>
   </div>
-  <h2>永久扩容</h2>
+</section>
+<section class="panel">
+  <h2>{% include 'icon.html' with name='HardDrive' only %}永久扩容</h2>
   <p>网盘总容量 {{ space.quota_bytes|filesizeformat }}，已兑换 {{ summary.redeemed_bytes|filesizeformat }}。</p>
   <p>每 {{ summary.pack_cost }} 分兑换 100 MiB，累计上限 1 GiB。还可兑换 {{ summary.packs_left }} 次。</p>
   {% if summary.can_redeem %}
@@ -28,6 +31,7 @@
     <p class="subtle">攒满 {{ summary.pack_cost }} 分即可兑换。</p>
   {% endif %}
 </section>
+</div>
 <h2>积分明细</h2>
 <div class="table-frame">
   <table>

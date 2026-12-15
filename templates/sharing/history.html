@@ -17,7 +17,7 @@
       <td>
         <a href="{% url 'sharing:access_log' share.pk %}">{% if share.delivery %}交付单{% else %}访问记录{% endif %}</a>
         {% if not share.revoked_at %}
-        <form method="post" action="{% url 'sharing:revoke' share.pk %}">
+        <form method="post" data-confirm="撤销后，原链接将无法继续访问。确认撤销分享？" action="{% url 'sharing:revoke' share.pk %}">
           {% csrf_token %}<button class="plain danger" type="submit">撤销</button>
         </form>
         {% endif %}
