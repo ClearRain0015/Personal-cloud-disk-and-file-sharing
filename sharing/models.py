@@ -14,6 +14,7 @@ class SharePermission(models.TextChoices):
 
 
 class ShareAction(models.TextChoices):
+    RECEIVE = "receive", "确认收到"
     OPEN = "open", "打开链接"
     UNLOCK = "unlock", "验证提取密码"
     PREVIEW = "preview", "预览"
@@ -61,6 +62,25 @@ class ShareLink(models.Model):
 
     def active_at(self, now):
         return self.file_is_shareable and self.revoked_at is None and now < self.expires_at
+
+
+class Delivery(models.Model):
+    share = models.OneToOneField(ShareLink, on_delete=models.PROTECT, primary_key=True,
+                                 related_name="delivery")
+    sent_name = models.CharField(max_length=180)
+    sha256 = models.CharField(max_length=64)
+    released_at = models.DateTimeField(null=True)
+    received_at = models.DateTimeField(null=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(received_at__isnull=True) | (
+                    Q(released_at__isnull=False) & Q(received_at__gte=F("released_at"))
+                ),
+                name="delivery_receive_after_release",
+            ),
+        ]
 
 
 class ShareAccessLog(models.Model):

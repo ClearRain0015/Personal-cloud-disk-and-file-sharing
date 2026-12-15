@@ -16,7 +16,7 @@ from drive import services as drive
 from drive.models import StoredFile
 from drive.validators import PREVIEW_TYPES
 
-from .models import ShareAccessLog, ShareAction, ShareLink, SharePermission
+from .models import Delivery, ShareAccessLog, ShareAction, ShareLink, SharePermission
 
 
 SESSION_KEY = "share_access"
@@ -42,19 +42,26 @@ def token_digest(token):
 
 @transaction.atomic
 def create_link(request, file_id, *, permission, expires_hours, password, max_downloads,
-                recipient=None):
+                recipient=None, require_receipt=False):
     stored = drive.owned_file(request.user, file_id, lock=True)
     if recipient is not None and (recipient.pk == request.user.pk or not recipient.is_active):
         raise ValidationError("请填写可用的其他账号。")
     if permission == SharePermission.VIEW and stored.detected_type not in PREVIEW_TYPES:
         raise ValidationError("此文件格式暂不支持仅查看。")
     safety.require_access(stored, sharing=True, recipient_id=recipient.pk if recipient else None)
+    if require_receipt:
+        if recipient is None or permission != SharePermission.DOWNLOAD:
+            raise ValidationError("交付单需要指定接收账号并允许下载。")
+        if not stored.safety.sha256:
+            raise ValidationError("文件缺少摘要，请先复检。")
     token = secrets.token_urlsafe(32)
     share = ShareLink.objects.create(
         file=stored, permission=permission, expires_at=timezone.now() + timedelta(hours=expires_hours),
         password_hash=make_password(password) if password else "", max_downloads=max_downloads,
         token_hash=token_digest(token), recipient=recipient, file_share_version=stored.share_version,
     )
+    if require_receipt:
+        Delivery.objects.create(share=share, sent_name=stored.display_name, sha256=stored.safety.sha256)
     record(request, Event.SHARE_CREATE, object_type="share", object_id=share.pk)
     return share, token
 
@@ -65,6 +72,8 @@ def locked_link(share_id):
         return None
     stored = StoredFile.objects.select_for_update().get(pk=file_id)
     share = ShareLink.objects.select_for_update().get(pk=share_id)
+    # All delivery changes take the file and share locks first.
+    share.delivery = Delivery.objects.select_for_update().filter(share_id=share_id).first()
     share.file = stored
     return share
 
@@ -102,12 +111,17 @@ def _validate_link(link):
         safety.require_access(link.file, sharing=True, recipient_id=link.recipient_id)
     except ValidationError as exc:
         raise ShareDenied(link=link) from exc
+    delivery = getattr(link, "delivery", None)
+    if delivery and delivery.sha256 != link.file.safety.sha256:
+        raise ShareDenied(link=link)
 
 
 def enter(request, token):
     if not TOKEN_PATTERN.fullmatch(token):
         raise ShareDenied()
-    link = ShareLink.objects.filter(token_hash=token_digest(token)).select_related("file").first()
+    link = ShareLink.objects.select_related("file__safety", "delivery").filter(
+        token_hash=token_digest(token),
+    ).first()
     _validate_link(link)
     if request.user.is_authenticated:
         _require_recipient(request, link)
@@ -130,7 +144,7 @@ def session_link(request, share_id, *, require_grant, lock=False):
     if entry is None:
         raise ShareDenied()
     link = (locked_link(share_id) if lock else
-            ShareLink.objects.filter(pk=share_id).select_related("file").first())
+            ShareLink.objects.filter(pk=share_id).select_related("file__safety", "delivery").first())
     _validate_link(link)
     if entry["expires"] <= timezone.now().timestamp():
         raise ShareDenied("请重新打开分享链接。", link=link)
@@ -152,10 +166,35 @@ def unlock(request, link, password):
 @transaction.atomic
 def log_access(request, link, action, result=Result.SUCCESS):
     user = request.user if request.user.is_authenticated else None
-    ShareAccessLog.objects.create(
+    entry = ShareAccessLog.objects.create(
         share=link, user=user, action=action, result=result, ip=client_ip(request),
     )
-    record(request, Event.SHARE_ACCESS, result, object_type="share", object_id=link.pk)
+    event = Event.SHARE_RECEIVE if action == ShareAction.RECEIVE else Event.SHARE_ACCESS
+    record(request, event, result, object_type="share", object_id=link.pk)
+    return entry
+
+
+@transaction.atomic
+def receive(request, share_id):
+    link, _ = session_link(request, share_id, require_grant=True, lock=True)
+    delivery = getattr(link, "delivery", None)
+    if not delivery or not link.recipient_id or link.permission != SharePermission.DOWNLOAD:
+        raise ShareDenied(link=link)
+    if not delivery.released_at:
+        raise ShareDenied("请先下载原件，核对文件后再签收。", link=link, status=409)
+    if delivery.received_at is None:
+        entry = log_access(request, link, ShareAction.RECEIVE)
+        delivery.received_at = entry.created_at
+        delivery.save(update_fields=["received_at"])
+
+
+def verify_delivery_file(link, handle):
+    delivery = getattr(link, "delivery", None)
+    if delivery:
+        digest = safety.stream_fingerprint(handle)
+        handle.seek(0)
+        if digest != delivery.sha256:
+            raise ShareDenied("原件与交付单不符，请联系发送者。", link=link)
 
 
 def open_shared_file(request, share_id, action):
@@ -175,12 +214,17 @@ def open_shared_file(request, share_id, action):
                 if action == ShareAction.DOWNLOAD:
                     safety.verify_download(request, link.file, safety.state_for(link.file), link.pk)
                 handle = drive.open_file(link.file)
+                verify_delivery_file(link, handle)
             except ResourceUnavailable as exc:
                 raise ShareDenied("文件暂不可用。", link=link) from exc
             if action == ShareAction.DOWNLOAD:
                 link.download_count += 1
                 link.save(update_fields=["download_count"])
-            log_access(request, link, action)
+            entry = log_access(request, link, action)
+            delivery = getattr(link, "delivery", None)
+            if action == ShareAction.DOWNLOAD and delivery and not delivery.released_at:
+                delivery.released_at = entry.created_at
+                delivery.save(update_fields=["released_at"])
         return link.file, handle
     except Exception:
         if handle is not None:

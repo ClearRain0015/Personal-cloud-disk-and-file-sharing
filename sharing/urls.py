@@ -13,5 +13,6 @@ urlpatterns = [
     path("access/<uuid:share_id>/", views.detail, name="detail"),
     path("access/<uuid:share_id>/unlock/", views.unlock, name="unlock"),
     path("access/<uuid:share_id>/preview/", views.preview, name="preview"),
+    path("access/<uuid:share_id>/receive/", views.receive, name="receive"),
     path("access/<uuid:share_id>/download/", views.download, name="download"),
 ]

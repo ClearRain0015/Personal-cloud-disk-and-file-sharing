@@ -1,14 +1,25 @@
 {% extends "base.html" %}
-{% block title %}分享访问记录{% endblock %}
+{% block title %}{% if delivery %}交付单{% else %}分享访问记录{% endif %}{% endblock %}
 {% block content %}
 <a href="{% url 'sharing:history' %}">返回分享记录</a>
-<h1>访问记录</h1>
-<p class="file-name">{{ share.file.display_name }}</p>
-<div class="table-frame"><table>
+{% if delivery %}
+  {% include "sharing/delivery.html" %}
+  <h2>访问记录</h2>
+{% else %}
+  <h1>访问记录</h1>
+  <p class="file-name">{{ share.file.display_name }}</p>
+{% endif %}
+<div class="table-frame"><table class="access-records">
   <thead><tr><th scope="col">时间</th><th scope="col">访问者</th><th scope="col">操作</th><th scope="col">结果</th><th scope="col">来源 IP</th></tr></thead>
   <tbody>
   {% for entry in page_obj %}
-    <tr><td>{{ entry.created_at|date:"Y-m-d H:i:s" }}</td><td>{{ entry.user.username|default:"访客" }}</td><td>{{ entry.get_action_display }}</td><td>{{ entry.get_result_display }}</td><td>{{ entry.ip|default:"—" }}</td></tr>
+    <tr>
+      <td data-label="时间">{{ entry.created_at|date:"Y-m-d H:i:s" }}</td>
+      <td data-label="访问者">{{ entry.user.username|default:"访客" }}</td>
+      <td data-label="操作">{{ entry.get_action_display }}</td>
+      <td data-label="结果">{{ entry.get_result_display }}</td>
+      <td data-label="来源 IP">{{ entry.ip|default:"—" }}</td>
+    </tr>
   {% empty %}
     <tr><td colspan="5" class="empty">暂无访问记录。</td></tr>
   {% endfor %}

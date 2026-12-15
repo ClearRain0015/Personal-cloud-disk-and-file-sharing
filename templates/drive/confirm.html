@@ -10,5 +10,8 @@
     <input type="hidden" name="confirmation" value="{{ confirmation }}">
     <button class="button primary" type="submit">确认并下载</button>
   </form>
+  {% if share_id %}
+    <p><a href="{% url 'sharing:detail' share_id %}">下载后返回分享详情</a></p>
+  {% endif %}
 </section>
 {% endblock %}

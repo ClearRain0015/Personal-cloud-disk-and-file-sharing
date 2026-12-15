@@ -7,6 +7,10 @@
   <label for="share-address">复制完整链接</label>
   <input id="share-address" type="url" readonly value="{{ address }}">
   <p class="subtle">链接只在此处显示，有效至 {{ share.expires_at|date:"Y-m-d H:i" }}。</p>
+  {% if share.delivery %}
+    <p>请将上方链接发给 <strong>{{ share.recipient.username }}</strong>。对方下载并确认收到后，交付单会显示签收时间。</p>
+    <a class="button primary" href="{% url 'sharing:access_log' share.pk %}">查看交付单</a>
+  {% endif %}
   <a class="button" href="{% url 'sharing:history' %}">查看分享记录</a>
 </section>
 {% endblock %}

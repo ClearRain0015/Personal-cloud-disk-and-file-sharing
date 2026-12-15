@@ -16,6 +16,11 @@ class ShareForm(forms.Form):
     recipient = forms.CharField(label="指定接收账号", max_length=150, required=False,
                                 help_text="填写用户名。留空时开放给持有链接的访客。")
 
+    require_receipt = forms.BooleanField(
+        label="创建交付单，要求接收人签收", required=False,
+        help_text="请指定接收账号并允许下载。接收人下载原件后可确认收到。",
+    )
+
     def __init__(self, *args, owner=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.owner = owner
@@ -34,6 +39,11 @@ class ShareForm(forms.Form):
         cleaned = super().clean()
         if cleaned.get("permission") == SharePermission.VIEW and cleaned.get("max_downloads"):
             self.add_error("max_downloads", "仅查看链接无需设置下载次数。")
+        if cleaned.get("require_receipt"):
+            if "recipient" in cleaned and not cleaned["recipient"]:
+                self.add_error("recipient", "交付单需要指定接收账号。")
+            if cleaned.get("permission") == SharePermission.VIEW:
+                self.add_error("permission", "交付单需要允许下载原件。")
         return cleaned
 
 

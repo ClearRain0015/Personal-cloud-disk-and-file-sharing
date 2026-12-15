@@ -7,14 +7,15 @@
   <tbody>
   {% for share in page_obj %}
     <tr>
-      <td class="file-name">{{ share.file.display_name }}</td>
-      <td>{{ share.get_permission_display }}</td>
+      <td class="file-name">{{ share.delivery.sent_name|default:share.file.display_name }}</td>
+      <td>{{ share.get_permission_display }}
+        {% if share.delivery %}<small>{% if share.delivery.received_at %}已签收{% elif share.delivery.released_at %}已放行下载{% else %}未下载{% endif %}</small>{% endif %}</td>
       <td>{{ share.recipient.username|default:"持有链接的访客" }}</td>
       <td class="nowrap">{{ share.expires_at|date:"Y-m-d H:i" }}</td>
       <td class="nowrap">{{ share.download_count }} / {{ share.max_downloads|default:"不限" }}</td>
       <td class="nowrap">{% if share.revoked_at %}已撤销{% elif share.file.status == 'trashed' %}文件在回收站{% elif not share.file_is_shareable %}已失效{% elif share.expires_at <= now %}已过期{% else %}有效{% endif %}</td>
       <td>
-        <a href="{% url 'sharing:access_log' share.pk %}">访问记录</a>
+        <a href="{% url 'sharing:access_log' share.pk %}">{% if share.delivery %}交付单{% else %}访问记录{% endif %}</a>
         {% if not share.revoked_at %}
         <form method="post" action="{% url 'sharing:revoke' share.pk %}">
           {% csrf_token %}<button class="plain danger" type="submit">撤销</button>

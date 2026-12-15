@@ -36,6 +36,12 @@ class ShareLink <<Model>> {
   +active_at(now) : bool
   +file_is_shareable : bool {readOnly}
 }
+class Delivery <<Model>> {
+  +sent_name : str
+  +sha256 : str
+  +released_at : datetime
+  +received_at : datetime
+}
 class ShareAccessLog <<Model>> {
   +action : str
   +ip : IPAddress
@@ -87,6 +93,7 @@ Folder "0..1" -- "0..*" Folder : 上级
 Folder "0..1" -- "0..*" StoredFile : 当前目录
 StoredFile "1" -- "0..*" ShareLink : 分享
 ShareLink "1" -- "0..*" ShareAccessLog : 访问
+ShareLink "1" -- "0..1" Delivery : 交付单
 StoredFile "1" -- "0..1" Scan : 检测
 Policy ..> Rule : 使用启用的规则值
 class "content_safety.services" as Safety <<module>> {

@@ -19,7 +19,8 @@ from accounts.services import AttemptDecision, consume_attempts
 from audit.middleware import ResourceUnavailable
 from audit.models import Event, Result
 from audit.services import client_ip, record
-from content_safety.services import ConfirmationRequired
+from content_safety.models import State
+from content_safety.services import ConfirmationRequired, state_for
 from drive import services as drive
 from drive.validators import IMAGE_FORMATS, PREVIEW_TYPES
 
@@ -36,7 +37,9 @@ def share_page(action=ShareAction.OPEN):
             try:
                 return view(request, *args, **kwargs)
             except ConfirmationRequired as exc:
-                return render(request, "drive/confirm.html", {"file": exc.stored, "confirmation": exc.token})
+                return render(request, "drive/confirm.html", {
+                    "file": exc.stored, "confirmation": exc.token, "share_id": kwargs["share_id"],
+                })
             except services.ShareLoginRequired as exc:
                 return redirect_to_login(reverse("sharing:detail", args=[exc.share_id]))
             except services.ShareDenied as exc:
@@ -63,14 +66,18 @@ def create(request, file_id):
             return render(request, "sharing/created.html", {"share": share, "address": address})
         except ValidationError as exc:
             form.add_error("permission", exc)
-    return render(request, "sharing/create.html", {"form": form, "file": stored})
+    return render(request, "sharing/create.html", {
+        "form": form, "file": stored, "risk": State(state_for(stored)),
+    })
 
 
 @login_required
 @never_cache
 @require_GET
 def history(request):
-    shares = ShareLink.objects.filter(file__owner=request.user).select_related("file", "recipient")
+    shares = ShareLink.objects.filter(file__owner=request.user).select_related(
+        "file", "recipient", "delivery",
+    )
     paginator = Paginator(shares.order_by("-created_at", "-pk"), 25)
     return render(request, "sharing/history.html", {
         "page_obj": paginator.get_page(request.GET.get("page")), "now": now(),
@@ -81,12 +88,15 @@ def history(request):
 @never_cache
 @require_GET
 def access_log(request, share_id):
-    link = ShareLink.objects.filter(pk=share_id, file__owner=request.user).select_related("file").first()
+    link = ShareLink.objects.filter(pk=share_id, file__owner=request.user).select_related(
+        "file__safety", "recipient", "delivery",
+    ).first()
     if not link:
         raise ResourceUnavailable("找不到该分享。")
     paginator = Paginator(link.accesses.select_related("user"), 25)
     return render(request, "sharing/access_log.html", {
         "share": link, "page_obj": paginator.get_page(request.GET.get("page")),
+        "delivery": getattr(link, "delivery", None), "risk": State(state_for(link.file)), "now": now(),
     })
 
 
@@ -95,6 +105,8 @@ def access_log(request, share_id):
 def revoke(request, share_id):
     services.revoke_link(request, share_id)
     messages.success(request, "链接已撤销。")
+    if request.POST.get("return_to") == "delivery":
+        return redirect("sharing:access_log", share_id=share_id)
     return redirect("sharing:history")
 
 
@@ -111,6 +123,8 @@ def enter(request):
 def detail_context(link, granted, form=None):
     return {
         "share": link, "granted": granted, "form": form or UnlockForm(),
+        "delivery": getattr(link, "delivery", None) if granted else None,
+        "risk": State(state_for(link.file)) if granted else None,
         "can_preview": link.file.detected_type in PREVIEW_TYPES,
         "can_download": link.permission == SharePermission.DOWNLOAD,
         "downloads_available": link.max_downloads is None or link.download_count < link.max_downloads,
@@ -167,6 +181,20 @@ def preview(request, share_id):
         image.thumbnail((1400, 1400))
         image.convert("RGBA").save(output, "PNG")
     return HttpResponse(output.getvalue(), content_type="image/png")
+
+
+@share_page(ShareAction.RECEIVE)
+@require_POST
+def receive(request, share_id):
+    try:
+        services.receive(request, share_id)
+    except services.ShareDenied as exc:
+        if exc.status != 409:
+            raise
+        services.log_access(request, exc.link, ShareAction.RECEIVE, Result.DENIED)
+        messages.error(request, str(exc))
+        return render(request, "sharing/detail.html", detail_context(exc.link, True), status=409)
+    return redirect("sharing:detail", share_id=share_id)
 
 
 @share_page(ShareAction.DOWNLOAD)

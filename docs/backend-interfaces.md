@@ -219,8 +219,8 @@ HTTP 表中列的是业务用法。Django 通用页面可额外处理 HEAD/OPTIO
 | --- | --- | --- | --- |
 | GET `/share/` | `sharing:history` | 可选 query `page`。 | `200` 本人分享列表，包括规则、接收账号、次数和状态。 |
 | GET、POST `/share/create/{file_id}/` | `sharing:create` | GET 表单。POST 使用下表字段。 | GET 及校验失败 `200` 创建表单；成功 `200` 生成结果页。完整地址在该页一次性提供，现有界面由 `#share-address` 展示。 |
-| GET `/share/history/{share_id}/` | `sharing:access_log` | 可选 query `page`。 | `200` 该分享的访问记录，不属于本人时 `404`。 |
-| POST `/share/revoke/{share_id}/` | `sharing:revoke` | 空正文表单。 | `302 → /share/`。重复撤销同一本人链接仍可跳回列表。 |
+| GET `/share/history/{share_id}/` | `sharing:access_log` | 可选 query `page`。 | `200` 本人分享的访问记录。若创建时要求签收，同页展示交付单。非所有者返回 `404`。 |
+| POST `/share/revoke/{share_id}/` | `sharing:revoke` | 空正文表单。 | `302 → /share/`。可传 `return_to=delivery` 返回交付单。重复撤销保留首次撤销时间。 |
 
 | 创建字段 | 必填 | 值与规则 |
 | --- | --- | --- |
@@ -229,6 +229,7 @@ HTTP 表中列的是业务用法。Django 通用页面可额外处理 HEAD/OPTIO
 | `password` | 否 | 留空免提取密码，填写时 6～128 字符。 |
 | `max_downloads` | 否 | 1～1,000,000 的整数，留空不限次。仅查看链接留空。 |
 | `recipient` | 否 | 最长 150 字符，填写其他可用账号的用户名。留空为持链接访问。 |
+| `require_receipt` | 否 | 勾选提交 `on`，同时要求 `permission=download` 和其他有效账号 `recipient`。省略时沿用普通分享。 |
 
 JPEG、PNG 和 UTF-8 文本支持预览。PDF 可创建下载分享。创建成功时应从响应页取得 `address`，历史页提供规则和记录。
 
@@ -242,6 +243,20 @@ JPEG、PNG 和 UTF-8 文本支持预览。PDF 可创建下载分享。创建成�
 | POST `/share/access/{share_id}/unlock/` | `sharing:unlock` | `password`，最多 128 字符，会话和账号要求同详情。 | 验证成功或已解锁时 `302` 回详情；表单或密码错误 `403` 带表单；应用限流 `429`，含 `Retry-After: 900`。 |
 | GET `/share/access/{share_id}/preview/` | `sharing:preview` | 已获访问授权，且类型支持预览。 | `200 text/html` 文本预览（最多 16,384 字符），或 `200 image/png` 重编码后的图片（最长边最多 1,400 像素）。未解锁或类型不支持时 `403`。 |
 | POST `/share/access/{share_id}/download/` | `sharing:download` | 首次空正文表单，二次确认携带 `confirmation`，已获访问授权，须允许下载且仍有额度。 | `200` 附件流或确认页。仅查看、未解锁或次数用完时 `403`，失效或文件缺失时 `404`。 |
+| POST `/share/access/{share_id}/receive/` | `sharing:receive` | 使用当前会话和 CSRF 表单，在指定账号下载原件后提交，无额外字段。 | 首次或重复成功均 `302` 回详情。未放行原件时 `409` 返回含提示的详情。缺少凭证、链接失效或普通分享返回 `404`，错误账号或未解锁返回 `403`。有凭证但未登录时跳转登录页。 |
+
+### 可签收的交付单
+
+发送者创建链接后自行转发，交付单入口复用 `sharing:access_log`。展示交付文件名 `delivery.sent_name`、SHA-256 `delivery.sha256`、接收账号 `share.recipient`、当前风险 `risk.label`、分享规则和分页日志。文件改名后仍显示交付原名。时间均由服务端记录。
+
+| 时间字段 | 含义 |
+| --- | --- |
+| `share.created_at` | 已发送，指生成交付链接的时间。系统不代发消息。 |
+| `delivery.released_at` | 首次放行原件。预览和风险提示页不会触发。 |
+| `delivery.received_at` | 接收人点击“确认收到”的时间。签收后隐藏按钮，重复提交保持首次记录。 |
+| `share.revoked_at` | 撤销后保留历史，停止后续访问及签收。 |
+
+下载返回附件，浏览器可能保留原详情页。接收人下载后可在该页直接确认。前端不得在下载请求完成时自动签收。最后一次下载用完后仍能签收，无需再次下载。若链接仍有效而浏览器会话已失效，重新打开原链接并完成身份及密码校验。签收只确认收件，不表示已阅读。
 
 后端在查看、解锁、预览和下载时重新核对账号与链接状态。链接凭证在会话内的期限是链接剩余时长与 30 分钟中的较短者，超时可重新打开原始链接。预览不消耗下载次数。服务器确认原件可打开后在事务内记一次下载，再开始发送数据，前端应把下载按钮作为用户主动操作。
 
@@ -296,8 +311,8 @@ Admin 路由的 `{id}` 为对象主键。框架还注册以下辅助路径。
 | `drive/form.html` | `title`、`form`、`action`、`back`（返回目录 UUID）；上传错误页带 `upload`。 |
 | `drive/trash.html` | `page_obj` 为回收站文件列表。 |
 | `sharing/create.html`、`sharing/created.html` | 创建表单为 `file`、`form`；成功页为 `share`、`address`。 |
-| `sharing/history.html`、`sharing/access_log.html` | 分享列表为 `page_obj`、`now`；访问记录为 `share`、`page_obj`。 |
-| `sharing/detail.html` | `share`、`granted`、`form`、`can_preview`、`can_download`、`downloads_available`。`granted` 成立后再展示文件信息和可用操作。 |
+| `sharing/history.html`、`sharing/access_log.html` | 分享列表为 `page_obj`、`now`；访问记录为 `share`、`page_obj`、`delivery`、`risk`、`now`。 |
+| `sharing/detail.html` | `share`、`granted`、`form`、`can_preview`、`can_download`、`downloads_available`、`delivery`、`risk`。`granted` 成立后再展示文件信息和可用操作。 |
 | `sharing/text_preview.html`、`sharing/unavailable.html` | 文本预览为 `name`、`text`、`truncated`；共享错误页为 `reason`。 |
 | `audit/history.html` | `heading`、`object_list`、`page_obj`、`paginator`、`is_paginated`。 |
 

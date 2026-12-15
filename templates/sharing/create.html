@@ -5,6 +5,8 @@
   <a href="{% url 'drive:folder' file.folder_id %}">返回文件夹</a>
   <h1>创建分享</h1>
   <p class="file-name">{{ file.display_name }}</p>
+  {% if risk.value == 'private' %}<p class="notice">文件含敏感信息，仅可分享给指定账号。</p>
+  {% elif risk.value != 'clean' %}<p class="notice">内容检测结果为“{{ risk.label }}”。</p>{% endif %}
   <form method="post">
     {% csrf_token %}{{ form.as_p }}
     <button class="button primary" type="submit">生成链接</button>

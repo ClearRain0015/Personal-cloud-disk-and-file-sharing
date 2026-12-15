@@ -24,12 +24,16 @@ logger = logging.getLogger(__name__)
 REQUIRE_ENGINE = {EXECUTABLE, ARCHIVE, DOCX, XLSX}
 
 
-def fingerprint(path):
+def stream_fingerprint(source):
     result = hashlib.sha256()
-    with path.open("rb") as source:
-        for chunk in iter(lambda: source.read(65536), b""):
-            result.update(chunk)
+    for chunk in iter(lambda: source.read(65536), b""):
+        result.update(chunk)
     return result.hexdigest()
+
+
+def fingerprint(path):
+    with path.open("rb") as source:
+        return stream_fingerprint(source)
 
 
 def prepare(path, kind, size, name, confirmed):

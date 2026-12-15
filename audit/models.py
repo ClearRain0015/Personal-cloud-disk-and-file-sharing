@@ -26,6 +26,7 @@ class Event(models.TextChoices):
     FILE_RENAME = "file_rename", "重命名文件"
     FILE_MOVE = "file_move", "移动文件"
     SHARE_CREATE = "share_create", "创建分享"
+    SHARE_RECEIVE = "share_receive", "签收文件"
     SHARE_REVOKE = "share_revoke", "撤销分享"
     SHARE_ACCESS = "share_access", "访问分享"
     ACCESS_DENIED = "access_denied", "权限拒绝"

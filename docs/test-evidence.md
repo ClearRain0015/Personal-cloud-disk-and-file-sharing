@@ -1,6 +1,6 @@
 # 自动化测试执行索引
 
-2026-12-13 在独立 MySQL 8.4.13 实例执行 Django 测试。以下记录来自详细输出，编号按文件和方法组织。点击方法名可查看输入、断言和并发条件。故障注入产生的重试日志与最终断言分开判读。
+2026-12-13 首轮执行，2026-12-15 在独立 MySQL 8.4.13 实例执行 Django 测试。E001–E105 沿用首轮编号，E106–E119 对应新增的交付测试，编号按文件和方法组织。点击方法名可查看输入、断言和并发条件。故障注入产生的重试日志与最终断言分开判读。
 
 [逐项用例](test-cases.md) · [回归报告](test-report.md)
 
@@ -148,3 +148,22 @@
 | <a id="e103"></a>E103 | SecurityBoundaryTests.[test_confirmation_expires](../tests/test_security_boundaries.py#L94) | ok | [S21](test-cases.md#s21) |
 | <a id="e104"></a>E104 | SecurityBoundaryTests.[test_staff_without_policy_permissions_cannot_review](../tests/test_security_boundaries.py#L106) | ok | [S22](test-cases.md#s22) |
 | <a id="e105"></a>E105 | SecurityBoundaryTests.[test_review_wins_over_stale_scan](../tests/test_security_boundaries.py#L117) | ok | [S22](test-cases.md#s22) |
+
+## test_delivery.py
+
+| 编号 | 测试类与方法 | 结果 | 对应用例 |
+| --- | --- | --- | --- |
+| <a id="e106"></a>E106 | DeliveryTests.[test_requires_download_permission_and_specific_account](../tests/test_delivery.py#L56) | ok | [F43](test-cases.md#f43) |
+| <a id="e107"></a>E107 | DeliveryTests.[test_normal_public_and_targeted_shares_do_not_create_receipts](../tests/test_delivery.py#L64) | ok | [F43](test-cases.md#f43) |
+| <a id="e108"></a>E108 | DeliveryTests.[test_one_download_and_repeated_receipts_survive_revocation](../tests/test_delivery.py#L73) | ok | [F44](test-cases.md#f44) |
+| <a id="e109"></a>E109 | DeliveryTests.[test_preview_and_premature_receipt_cannot_mark_delivery](../tests/test_delivery.py#L99) | ok | [S25](test-cases.md#s25) |
+| <a id="e110"></a>E110 | DeliveryTests.[test_session_recipient_password_and_csrf_required](../tests/test_delivery.py#L106) | ok | [S25](test-cases.md#s25) |
+| <a id="e111"></a>E111 | DeliveryTests.[test_snapshot_survives_rename_and_multiple_downloads](../tests/test_delivery.py#L126) | ok | [F43](test-cases.md#f43) |
+| <a id="e112"></a>E112 | DeliveryTests.[test_changed_bytes_prevent_release_and_preview](../tests/test_delivery.py#L137) | ok | [S26](test-cases.md#s26) |
+| <a id="e113"></a>E113 | DeliveryTests.[test_sensitive_confirmation_is_not_release](../tests/test_delivery.py#L146) | ok | [F44](test-cases.md#f44) |
+| <a id="e114"></a>E114 | DeliveryTests.[test_recheck_digest_policy_and_expiry_before_receipt](../tests/test_delivery.py#L156) | ok | [S26](test-cases.md#s26) |
+| <a id="e115"></a>E115 | DeliveryTests.[test_restore_does_not_reactivate_receipt](../tests/test_delivery.py#L169) | ok | [S26](test-cases.md#s26) |
+| <a id="e116"></a>E116 | DeliveryTests.[test_revocation_blocks_first_receipt_after_download](../tests/test_delivery.py#L178) | ok | [S26](test-cases.md#s26) |
+| <a id="e117"></a>E117 | DeliveryTests.[test_permanent_deletion_preserves_receipt](../tests/test_delivery.py#L186) | ok | [F44](test-cases.md#f44) |
+| <a id="e118"></a>E118 | DeliveryTests.[test_failed_audit_rolls_back_receipt](../tests/test_delivery.py#L198) | ok | [S27](test-cases.md#s27) |
+| <a id="e119"></a>E119 | ConcurrentDeliveryTests.[test_simultaneous_receipts_create_one_event](../tests/test_delivery.py#L209) | ok | [S27](test-cases.md#s27) |
