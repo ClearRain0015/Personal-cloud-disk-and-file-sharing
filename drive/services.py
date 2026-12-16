@@ -8,7 +8,7 @@ from django.db import transaction
 from django.http import FileResponse
 from django.utils import timezone
 
-from audit.middleware import ResourceUnavailable
+from core.exceptions import FolderUnavailable, ResourceUnavailable
 from audit.models import Event
 from audit.services import record
 from content_safety import policy, services as safety
@@ -61,7 +61,7 @@ def increase_quota(owner, additional_bytes):
 def owned_folder(owner, folder_id):
     folder = Folder.objects.filter(id=folder_id, owner=owner).first()
     if folder is None:
-        raise ResourceUnavailable("找不到该文件夹。")
+        raise FolderUnavailable()
     return folder
 
 

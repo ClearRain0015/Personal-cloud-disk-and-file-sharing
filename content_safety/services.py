@@ -1,39 +1,20 @@
 import hashlib
-import logging
 from datetime import timedelta
 from uuid import uuid4
 
 from django.conf import settings
 from django.core import signing
 from django.core.exceptions import ValidationError
-from django.db import transaction
-from django.db.models import Q
 from django.utils import timezone
 
-from audit.models import AuditLog, Event
-from drive import storage
-from drive.models import FileStatus, StoredFile
-
 from . import antivirus, policy
-from .extract import Incomplete, MAX_TEXT, extract
+from .extract import MAX_TEXT
+from .inspection import fingerprint, inspect_path
 from .models import Scan, State
 from .policy import ARCHIVE, DOCX, EXECUTABLE, ORDER, XLSX
 
 
-logger = logging.getLogger(__name__)
 REQUIRE_ENGINE = {EXECUTABLE, ARCHIVE, DOCX, XLSX}
-
-
-def stream_fingerprint(source):
-    result = hashlib.sha256()
-    for chunk in iter(lambda: source.read(65536), b""):
-        result.update(chunk)
-    return result.hexdigest()
-
-
-def fingerprint(path):
-    with path.open("rb") as source:
-        return stream_fingerprint(source)
 
 
 def prepare(path, kind, size, name, confirmed):
@@ -48,7 +29,7 @@ def prepare(path, kind, size, name, confirmed):
     # Small local reads finish before the upload transaction takes any database locks.
     if not settings.CLAMD_SOCKET and kind not in REQUIRE_ENGINE and not settings.CONTENT_OCR:
         if kind.startswith("image/") or (kind == "text/plain" and size <= MAX_TEXT):
-            scan.state, scan.findings = rules.inspect(extract(path, kind))
+            scan.state, scan.findings = inspect_path(path, kind, rules, check_virus=False)
             scan.checked_at = timezone.now()
     return scan
 
@@ -107,60 +88,21 @@ def verify_download(request, stored, state, share_id=None):
     raise ConfirmationRequired(stored, signer.sign(digest))
 
 
-def checked_content(file, scan, rules, path):
+def checked_content(path, kind, owner_id, scan, rules):
     digest = fingerprint(path)
     if scan.sha256 and scan.sha256 != digest:
         return State.BLOCK, {"integrity": 1}
     scan.sha256 = digest
     if digest in rules.hashes:
         return State.BLOCK, {"fingerprint": 1}
-    if settings.CLAMD_SOCKET or file.detected_type in REQUIRE_ENGINE:
+    check_virus = bool(settings.CLAMD_SOCKET) or kind in REQUIRE_ENGINE
+    if check_virus:
         scan.engine = antivirus.version()
         cached = Scan.objects.filter(
-            file__owner_id=file.owner_id, file__detected_type=file.detected_type, sha256=digest,
+            file__owner_id=owner_id, file__detected_type=kind, sha256=digest,
             policy=rules.version, engine=scan.engine, checked_at__gt=timezone.now() - timedelta(hours=24),
             state__in=[State.CLEAN, State.WARN, State.PRIVATE],
-        ).exclude(pk=file.pk).first()
+        ).exclude(pk=scan.file_id).first()
         if cached:
             return cached.state, cached.findings
-        if antivirus.infected(path):
-            return State.BLOCK, {"malware": 1}
-    return rules.inspect(extract(path, file.detected_type))
-
-
-def scan_one(file, rules):
-    # A concurrent review or a newer scanner wins over this snapshot.
-    previous = getattr(file, "safety", None)
-    scan = Scan(file_id=file.pk, policy=rules.version, sha256=previous.sha256 if previous else "")
-    try:
-        path = storage.object_path(file.storage_key)
-        scan.state, scan.findings = checked_content(file, scan, rules, path)
-    except Incomplete:
-        scan.state, scan.findings = State.BLOCK, {"unreadable": 1}
-    except Exception as exc:
-        logger.warning("Scan %s failed (%s)", file.pk, type(exc).__name__)
-        scan.state = State.FAILED
-        scan.attempts = (previous.attempts if previous else 0) + 1
-        scan.retry_at = timezone.now() + timedelta(minutes=min(360, 2 ** min(scan.attempts, 9)))
-    scan.checked_at = timezone.now()
-    with transaction.atomic():
-        locked = StoredFile.objects.select_for_update().get(pk=file.pk)
-        if locked.status not in (FileStatus.READY, FileStatus.TRASHED):
-            return
-        latest = Scan.objects.select_for_update().filter(pk=file.pk).first()
-        if latest and (not previous or latest.checked_at != previous.checked_at):
-            return
-        scan.save()
-        if scan.state == State.BLOCK:
-            locked.share_version += 1
-            locked.save(update_fields=["share_version"])
-        AuditLog.objects.create(event=Event.CONTENT_SCAN, object_type=scan.state, object_id=str(file.pk))
-
-
-def candidates(rules):
-    return StoredFile.objects.filter(status__in=[FileStatus.READY, FileStatus.TRASHED]).filter(
-        Q(safety__isnull=True) | ~Q(safety__policy=rules.version) | Q(safety__state=State.PENDING)
-        | Q(safety__state=State.FAILED, safety__retry_at__lte=timezone.now())
-        | Q(safety__checked_at__lt=timezone.now() - timedelta(hours=24),
-            safety__state__in=[State.CLEAN, State.WARN, State.PRIVATE])
-    ).select_related("safety").order_by("safety__checked_at", "pk")
+    return inspect_path(path, kind, rules, check_virus=check_virus)

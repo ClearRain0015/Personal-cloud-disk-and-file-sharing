@@ -49,4 +49,4 @@ jobs:
       - name: Verify production settings
         run: python manage.py check --deploy --settings=config.settings.prod
       - name: Scan Python code
-        run: python -m bandit -r config accounts drive sharing audit points content_safety -ll
+        run: python -m bandit -r core config accounts drive sharing audit points content_safety manage.py -ll

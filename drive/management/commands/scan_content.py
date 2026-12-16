@@ -1,6 +1,7 @@
 from django.core.management.base import BaseCommand, CommandError
 
-from content_safety import policy, services
+from content_safety import policy
+from drive import scanning
 
 
 class Command(BaseCommand):
@@ -14,7 +15,7 @@ class Command(BaseCommand):
             raise CommandError("Use a positive batch size.")
         rules = policy.current()
         count = 0
-        for file in services.candidates(rules)[:options["limit"]]:
-            services.scan_one(file, rules)
+        for file in scanning.candidates(rules)[:options["limit"]]:
+            scanning.scan_one(file, rules)
             count += 1
         self.stdout.write(f"Examined {count} file(s).")

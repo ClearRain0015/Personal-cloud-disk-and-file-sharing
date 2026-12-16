@@ -55,3 +55,18 @@ def publish(staged, key):
     # Both directories are under the same private storage root.
     os.replace(staged, final)
     return final
+
+
+def open_revision(handle):
+    """Identity and change markers for a write-once private object."""
+    info = os.fstat(handle.fileno())
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+
+
+def same_revision(key, handle, expected):
+    try:
+        current = object_path(key).stat()
+    except FileNotFoundError:
+        return False
+    return (os.path.samestat(current, os.fstat(handle.fileno()))
+            and open_revision(handle) == expected)

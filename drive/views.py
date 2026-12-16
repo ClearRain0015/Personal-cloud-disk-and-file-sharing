@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
@@ -7,9 +9,11 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 
 from content_safety.services import ConfirmationRequired
 
+from core.exceptions import FolderUnavailable
+
 from . import services
 from .forms import MoveForm, NameForm, UploadForm
-from .listing import directory_listing
+from .listing import directory_listing, move_targets
 from .models import FileStatus, StoredFile
 
 
@@ -146,17 +150,21 @@ def rename(request, file_id):
 @require_http_methods(["GET", "POST"])
 def move(request, file_id):
     stored = services.owned_file(request.user, file_id)
-    form = MoveForm(
-        request.user, request.POST if request.method == "POST" else None,
-        initial={"folder": stored.folder_id},
-    )
+    form = MoveForm(request.user, request.POST if request.method == "POST" else None)
     if request.method == "POST" and form.is_valid():
         try:
-            stored = services.move_file(request, file_id, form.cleaned_data["folder"].pk)
-            messages.success(request, "文件已移动。")
-            return redirect("drive:folder", folder_id=stored.folder_id)
+            moved = services.move_file(request, file_id, form.cleaned_data["folder"].pk)
         except ValidationError as exc:
             form.add_error("folder", exc)
-    return render(request, "drive/form.html", {
-        "title": "移动文件", "form": form, "action": "移动", "back": stored.folder_id,
+        else:
+            messages.success(request, "文件已移动。")
+            return redirect("drive:folder", folder_id=moved.folder_id)
+
+    try:
+        folder_id = UUID(request.GET["target"]) if "target" in request.GET else stored.folder_id
+    except ValueError as exc:
+        raise FolderUnavailable() from exc
+    return render(request, "drive/move.html", {
+        "file": stored, "form": form,
+        **move_targets(request.user, folder_id, request.GET.get("page")),
     })

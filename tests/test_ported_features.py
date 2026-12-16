@@ -9,7 +9,7 @@ from django.db.models import ProtectedError
 from django.test import Client, RequestFactory, TestCase, TransactionTestCase
 from django.urls import reverse
 
-from audit.middleware import ResourceUnavailable
+from core.exceptions import ResourceUnavailable
 from audit.models import AuditLog, Event
 from drive import services, storage
 from drive.models import FileStatus, Folder

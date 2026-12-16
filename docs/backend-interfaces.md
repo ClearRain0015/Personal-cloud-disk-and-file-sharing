@@ -198,7 +198,7 @@ HTTP 表中列的是业务用法。Django 通用页面可额外处理 HEAD/OPTIO
 | POST `/drive/folder/{folder_id}/upload/` | `drive:upload` | multipart 字段 `file`，一次 1 个文件。 | 成功 `302` 回该目录。表单或内容校验错误 `400`；上传处理器拦截过大文件时 `302` 回目录并提示，反代请求体限制可能先返回 `413`。 |
 | GET、POST `/drive/file/{file_id}/download/` | `drive:download` | 可用文件。 | `200` 附件流或确认页。文件不可访问或内容缺失时 `404`。 |
 | GET、POST `/drive/file/{file_id}/rename/` | `drive:rename` | POST `name`，最长 180 字符，扩展名须与原格式匹配。 | GET `200` 表单。成功 `302` 到所在目录，错误 `200` 表单。 |
-| GET、POST `/drive/file/{file_id}/move/` | `drive:move` | POST `folder` 为目标目录的 UUID。 | GET `200` 本人目录选项。成功 `302` 到目标目录，错误 `200` 表单。 |
+| GET、POST `/drive/file/{file_id}/move/` | `drive:move` | GET 可选 `target`（目录 UUID，默认文件所在目录）与 `page`（子目录页码）。POST 的 `folder` 仍为目标目录 UUID。 | GET 返回当前目录路径及每页 25 个子目录，目标无效或无权查看时返回 404。成功 `302` 到目标目录，错误 `200` 表单。 |
 | POST `/drive/file/{file_id}/trash/` | `drive:send_to_trash` | 空正文表单。对象为可用文件。 | `302` 回原目录。文件移入回收站并继续占用空间，已有分享失效。 |
 | GET `/drive/trash/` | `drive:trash` | 可选 query `page`。 | `200` 本人回收站，按移入时间倒序，每页 25 条。 |
 | POST `/drive/file/{file_id}/restore/` | `drive:restore` | 空正文表单。对象为回收站文件。 | `302` 到原目录，原目录已删除时到根目录。重名或文件暂不可用时 `302` 回回收站并提示。恢复后旧分享仍失效。 |

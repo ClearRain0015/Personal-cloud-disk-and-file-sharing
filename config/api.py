@@ -8,7 +8,7 @@ from django.middleware.csrf import get_token
 from django.urls import path
 from django.views.decorators.cache import never_cache
 
-from audit.middleware import ResourceUnavailable
+from core.exceptions import FolderUnavailable, ResourceUnavailable
 from audit.models import Event, Result
 from audit.services import record
 from content_safety import policy, services as safety
@@ -34,7 +34,12 @@ def endpoint(method="GET", *, public=False):
                 return response
             if not public and not request.user.is_authenticated:
                 return error("login_required", "请先登录。", 401)
-            return view(request, *args, **kwargs)
+            try:
+                return view(request, *args, **kwargs)
+            except ResourceUnavailable as exc:
+                record(request, Event.ACCESS_DENIED, Result.DENIED)
+                code = "folder_not_found" if isinstance(exc, FolderUnavailable) else "file_not_found"
+                return error(code, str(exc), 404)
         return wrapped
     return decorate
 
@@ -76,11 +81,7 @@ def folders(request):
             folder_id = UUID(folder_id)
         except ValueError:
             return error("invalid_folder_id", "目录编号应为 UUID。", 400)
-    try:
-        listing = directory_listing(request.user, folder_id, request.GET)
-    except ResourceUnavailable:
-        record(request, Event.ACCESS_DENIED, Result.DENIED)
-        return error("folder_not_found", "找不到该文件夹。", 404)
+    listing = directory_listing(request.user, folder_id, request.GET)
 
     children = listing["folder_page"]
     files = listing["page_obj"]
@@ -144,7 +145,7 @@ def file_safety(request, file_id):
         pk=file_id, owner=request.user, status__in=[FileStatus.READY, FileStatus.TRASHED],
     ).first()
     if not stored:
-        return error("file_not_found", "找不到该文件。", 404)
+        raise ResourceUnavailable("找不到该文件。")
     rules = policy.current()
     state = safety.state_for(stored, rules)
     scan = getattr(stored, "safety", None)

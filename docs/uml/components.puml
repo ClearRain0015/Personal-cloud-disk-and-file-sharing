@@ -42,8 +42,7 @@ Sharing --> Safety : 访问策略
 Safety --> Django
 component "systemd / scan_content" as Worker
 component "ClamAV / Tesseract" as Engine
-Worker --> Safety
-Worker --> Engine
-Worker --> Private : 读取待检文件
-Drive --> Private : 暂存与正式文件
+Worker --> Drive : drive.scanning
+Safety --> Engine : 病毒扫描与 OCR
+Drive --> Private : 暂存、发布与读取
 @enduml

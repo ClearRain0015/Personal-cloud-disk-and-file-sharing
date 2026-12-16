@@ -461,3 +461,11 @@ td small { color: var(--blue); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* Move one file without loading the full directory tree. */
+.move-panel { max-width: 660px; }
+.move-panel .file-name { padding: 10px 0 20px; border-bottom: 1px solid var(--line); }
+.destinations { max-height: 40vh; overflow-y: auto; }
+.destinations .identity { padding: 10px 8px; border-radius: 9px; }
+.destinations .identity:hover { background: #6787ff16; }
+.destinations .icon { margin-left: auto; width: 16px; color: var(--muted); }

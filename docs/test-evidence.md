@@ -1,6 +1,6 @@
 # 自动化测试执行索引
 
-2026-12-13 首轮执行，2026-12-15 在独立 MySQL 8.4.13 实例执行 Django 测试。E001–E105 沿用首轮编号，E106–E119 对应新增的交付测试，E120 补录目录排序，E121–E130 对应 2026-12-16 新增的组件和页面测试。点击方法名可查看输入、断言和并发条件。故障注入产生的重试日志与最终断言分开判读。
+2026-12-13 首轮执行，2026-12-15 在独立 MySQL 8.4.13 实例执行 Django 测试。E001–E105 沿用首轮编号，E106–E119 对应新增的交付测试，E120 补录目录排序，E121–E130 对应 2026-12-16 新增的组件和页面测试，E131–E142 对应同日新增的架构回归测试。点击方法名可查看输入、断言和并发条件。故障注入产生的重试日志与最终断言分开判读。
 
 [逐项用例](test-cases.md) · [回归报告](test-report.md)
 
@@ -141,14 +141,14 @@
 
 | 编号 | 测试类与方法 | 结果 | 对应用例 |
 | --- | --- | --- | --- |
-| <a id="e098"></a>E098 | SecurityBoundaryTests.[test_private_storage_rejects_both_overlap_directions](../tests/test_security_boundaries.py#L43) | ok | [S09](test-cases.md#s09) |
-| <a id="e099"></a>E099 | SecurityBoundaryTests.[test_pixel_limit_prevents_publication](../tests/test_security_boundaries.py#L51) | ok | [S06](test-cases.md#s06) |
-| <a id="e100"></a>E100 | SecurityBoundaryTests.[test_share_exchange_keeps_token_out_of_navigation](../tests/test_security_boundaries.py#L59) | ok | [S08](test-cases.md#s08) |
-| <a id="e101"></a>E101 | SecurityBoundaryTests.[test_archive_member_and_size_limits](../tests/test_security_boundaries.py#L69) | ok | [S20](test-cases.md#s20) |
-| <a id="e102"></a>E102 | SecurityBoundaryTests.[test_ocr_timeout_keeps_download_closed](../tests/test_security_boundaries.py#L83) | ok | [S20](test-cases.md#s20) |
-| <a id="e103"></a>E103 | SecurityBoundaryTests.[test_confirmation_expires](../tests/test_security_boundaries.py#L94) | ok | [S21](test-cases.md#s21) |
-| <a id="e104"></a>E104 | SecurityBoundaryTests.[test_staff_without_policy_permissions_cannot_review](../tests/test_security_boundaries.py#L106) | ok | [S22](test-cases.md#s22) |
-| <a id="e105"></a>E105 | SecurityBoundaryTests.[test_review_wins_over_stale_scan](../tests/test_security_boundaries.py#L117) | ok | [S22](test-cases.md#s22) |
+| <a id="e098"></a>E098 | SecurityBoundaryTests.[test_private_storage_rejects_both_overlap_directions](../tests/test_security_boundaries.py#L44) | ok | [S09](test-cases.md#s09) |
+| <a id="e099"></a>E099 | SecurityBoundaryTests.[test_pixel_limit_prevents_publication](../tests/test_security_boundaries.py#L52) | ok | [S06](test-cases.md#s06) |
+| <a id="e100"></a>E100 | SecurityBoundaryTests.[test_share_exchange_keeps_token_out_of_navigation](../tests/test_security_boundaries.py#L60) | ok | [S08](test-cases.md#s08) |
+| <a id="e101"></a>E101 | SecurityBoundaryTests.[test_archive_member_and_size_limits](../tests/test_security_boundaries.py#L70) | ok | [S20](test-cases.md#s20) |
+| <a id="e102"></a>E102 | SecurityBoundaryTests.[test_ocr_timeout_keeps_download_closed](../tests/test_security_boundaries.py#L84) | ok | [S20](test-cases.md#s20) |
+| <a id="e103"></a>E103 | SecurityBoundaryTests.[test_confirmation_expires](../tests/test_security_boundaries.py#L95) | ok | [S21](test-cases.md#s21) |
+| <a id="e104"></a>E104 | SecurityBoundaryTests.[test_staff_without_policy_permissions_cannot_review](../tests/test_security_boundaries.py#L107) | ok | [S22](test-cases.md#s22) |
+| <a id="e105"></a>E105 | SecurityBoundaryTests.[test_review_wins_over_stale_scan](../tests/test_security_boundaries.py#L118) | ok | [S22](test-cases.md#s22) |
 
 ## test_delivery.py
 
@@ -183,3 +183,20 @@
 | <a id="e128"></a>E128 | PageContractTests.[test_personal_pages_forbid_storage](../tests/test_review_contracts.py#L84) | ok | [S08](test-cases.md#s08) |
 | <a id="e129"></a>E129 | PageContractTests.[test_directory_query_count_is_independent_of_file_count](../tests/test_review_contracts.py#L94) | ok | [F32](test-cases.md#f32) |
 | <a id="e130"></a>E130 | PageContractTests.[test_private_filename_is_rendered_as_text](../tests/test_review_contracts.py#L108) | ok | [S15](test-cases.md#s15) |
+
+## test_architecture.py
+
+| 编号 | 测试类与方法 | 结果 | 对应用例 |
+| --- | --- | --- | --- |
+| <a id="e131"></a>E131 | InspectionTests.[test_inspection_does_not_require_storage_or_database](../tests/test_architecture.py#L30) | ok | [S18](test-cases.md#s18) |
+| <a id="e132"></a>E132 | InspectionTests.[test_engine_block_precedes_extraction](../tests/test_architecture.py#L38) | ok | [S19](test-cases.md#s19) |
+| <a id="e133"></a>E133 | NavigationTests.[test_ancestor_queries_are_batched](../tests/test_architecture.py#L55) | ok | [F32](test-cases.md#f32) |
+| <a id="e134"></a>E134 | NavigationTests.[test_inconsistent_parent_is_not_disclosed](../tests/test_architecture.py#L64) | ok | [S11](test-cases.md#s11) |
+| <a id="e135"></a>E135 | NavigationTests.[test_move_only_lists_selected_page_and_preserves_post](../tests/test_architecture.py#L72) | ok | [F13](test-cases.md#f13) |
+| <a id="e136"></a>E136 | NavigationTests.[test_move_rejects_foreign_or_invalid_target](../tests/test_architecture.py#L87) | ok | [S11](test-cases.md#s11) |
+| <a id="e137"></a>E137 | NavigationTests.[test_missing_resource_is_a_domain_exception](../tests/test_architecture.py#L94) | ok | [S11](test-cases.md#s11) |
+| <a id="e138"></a>E138 | NavigationTests.[test_each_denial_has_exactly_one_audit_record](../tests/test_architecture.py#L99) | ok | [S07](test-cases.md#s07) |
+| <a id="e139"></a>E139 | DeliveryLockTests.[test_revocation_can_finish_during_fingerprint](../tests/test_architecture.py#L128) | ok | [S26](test-cases.md#s26) |
+| <a id="e140"></a>E140 | DeliveryLockTests.[test_concurrent_delivery_downloads_share_one_allowance](../tests/test_architecture.py#L148) | ok | [S12](test-cases.md#s12) |
+| <a id="e141"></a>E141 | DeliveryLockTests.[test_change_between_digest_and_release_is_rejected](../tests/test_architecture.py#L164) | ok | [S26](test-cases.md#s26) |
+| <a id="e142"></a>E142 | DeliveryLockTests.[test_failed_audit_rolls_back_download_and_closes_handle](../tests/test_architecture.py#L179) | ok | [S27](test-cases.md#s27) |

@@ -62,7 +62,7 @@ python manage.py runserver
 python manage.py test --noinput
 python manage.py check
 python manage.py check --deploy --settings=config.settings.prod
-python -m bandit -r config accounts drive sharing audit points content_safety -ll
+python -m bandit -r core config accounts drive sharing audit points content_safety manage.py -ll
 ~~~
 
 生产配置需要与证书匹配的域名或公网 IP、密钥及绝对私有目录路径。按 [Ubuntu 部署手册](docs/deployment.md)安装 Nginx、uWSGI 与 MySQL，并配置 HTTPS、数据库角色、静态目录和 systemd 服务。

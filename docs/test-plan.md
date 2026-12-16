@@ -33,7 +33,7 @@ python manage.py migrate --noinput
 python manage.py check
 python manage.py check --deploy --settings=config.settings.prod --fail-level WARNING
 python manage.py test --noinput -v 2
-python -m bandit -r config accounts drive sharing audit points content_safety -ll
+python -m bandit -r core config accounts drive sharing audit points content_safety manage.py -ll
 ~~~
 
 定位单项失败时，按索引将测试标签传给 Django。例如以下命令重跑同一兑换编号的并发测试。

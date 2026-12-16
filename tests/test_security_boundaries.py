@@ -14,9 +14,10 @@ from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from PIL import Image
 
-from content_safety import policy, services
+from content_safety import policy
 from content_safety.extract import Incomplete, archive_text
 from content_safety.models import Rule, Scan, State
+from drive import scanning
 from drive.models import StoredFile
 from drive.services import ensure_space
 from drive.storage import storage_root
@@ -84,7 +85,7 @@ class SecurityBoundaryTests(PrivateStorageMixin, TestCase):
         stored = upload(self.client, self.root, "sample.png", small_png())
         with patch("content_safety.extract.subprocess.run",
                    side_effect=subprocess.TimeoutExpired("tesseract", 30)) as run:
-            services.scan_one(stored, policy.current())
+            scanning.scan_one(stored, policy.current())
         self.assertEqual(run.call_args.kwargs["timeout"], 30)
         scan = Scan.objects.get(file=stored)
         self.assertEqual(scan.state, State.FAILED)
@@ -119,5 +120,5 @@ class SecurityBoundaryTests(PrivateStorageMixin, TestCase):
         snapshot = StoredFile.objects.select_related("safety").get(pk=stored.pk)
         self.assertEqual(snapshot.safety.state, State.CLEAN)
         Scan.objects.filter(file=stored).update(state=State.PENDING, checked_at=None)
-        services.scan_one(snapshot, policy.current())
+        scanning.scan_one(snapshot, policy.current())
         self.assertEqual(Scan.objects.get(file=stored).state, State.PENDING)

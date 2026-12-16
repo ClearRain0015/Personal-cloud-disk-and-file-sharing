@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}移动文件{% endblock %}
+{% block content %}
+<section class="panel form-panel move-panel">
+  <a class="back" href="{% url 'drive:folder' file.folder_id %}">{% include 'icon.html' with name='ArrowLeft' only %}返回文件夹</a>
+  <h1>移动文件</h1>
+  <p class="file-name">{% include 'icon.html' with name='FileText' only %}{{ file.display_name }}</p>
+  {{ form.folder.errors }}
+  <nav class="breadcrumbs" aria-label="目标位置">
+    {% for item in trail %}
+      {% if forloop.last %}<b aria-current="page">{{ item.name }}</b>
+      {% else %}<a href="?target={{ item.pk }}">{{ item.name }}</a>{% include 'icon.html' with name='ChevronRight' only %}{% endif %}
+    {% endfor %}
+  </nav>
+  <div class="destinations">
+    {% for child in page_obj %}
+      <a class="identity" href="?target={{ child.pk }}">
+        <span class="folder-icon" aria-hidden="true"><i></i></span>
+        <span class="filename">{{ child.name }}</span>
+        {% include 'icon.html' with name='ChevronRight' only %}
+      </a>
+    {% empty %}
+      <p class="subtle">当前目录没有子文件夹</p>
+    {% endfor %}
+  </div>
+  {% include "pagination.html" %}
+  <form method="post">
+    {% csrf_token %}<input type="hidden" name="folder" value="{{ folder.pk }}">
+    <footer>
+      <a class="button" href="{% url 'drive:folder' file.folder_id %}">取消</a>
+      {% if folder.pk == file.folder_id %}
+        <span class="subtle">文件已在此目录</span>
+      {% else %}
+        <button class="button primary" type="submit">{% include 'icon.html' with name='FolderInput' only %}移动到这里</button>
+      {% endif %}
+    </footer>
+  </form>
+</section>
+{% endblock %}

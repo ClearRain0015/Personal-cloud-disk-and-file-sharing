@@ -16,7 +16,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from PIL import Image
 
 from accounts.services import AttemptDecision, consume_attempts
-from audit.middleware import ResourceUnavailable
+from core.exceptions import ResourceUnavailable
 from audit.models import Event, Result
 from audit.services import client_ip, record
 from content_safety.models import State
@@ -134,7 +134,7 @@ def detail_context(link, granted, form=None):
 @share_page()
 @require_GET
 def detail(request, share_id):
-    link, granted = services.session_link(request, share_id, require_grant=False)
+    link, granted, _ = services.session_link(request, share_id, require_grant=False)
     return render(request, "sharing/detail.html", detail_context(link, granted))
 
 
@@ -142,7 +142,7 @@ def detail(request, share_id):
 @sensitive_post_parameters()
 @require_POST
 def unlock(request, share_id):
-    link, granted = services.session_link(request, share_id, require_grant=False)
+    link, granted, _ = services.session_link(request, share_id, require_grant=False)
     if granted:
         return redirect("sharing:detail", share_id=share_id)
 
