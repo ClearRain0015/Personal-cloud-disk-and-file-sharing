@@ -2,6 +2,12 @@
 
 示例以 Ubuntu 24.04、Python 3.12、MySQL 8.4 LTS 和独立域名 drive.example.com 为基线。将域名替换为实际 DNS 名称。防火墙对外开放 80/443，SSH 仅向运维来源开放，MySQL 只监听本机地址。
 
+## 运行环境升级要求
+
+2026-12-16 复查发现，课堂机上次验收使用的 Python 3.10 无法安装 [Pillow 13.0.0](https://pypi.org/project/pillow/13.0.0/)。依赖清单为旧环境保留 12.3.0，该版本仍有[公开安全公告](https://pypi.org/pypi/pillow/12.3.0/json)。旧环境执行 Git 更新无法消除这项风险。新部署采用 Python 3.12，课堂机在下次对公网开放前应先升级运行环境。
+
+在独立环境准备 Python 3.12、同版本的 uWSGI Python 插件及新虚拟环境。先核对备份可恢复，再按下文安装、检查和切换。用应用与扫描服务各自的解释器执行 `.venv/bin/python -c "import sys, PIL; print(sys.version, PIL.__version__)"`，确认 Pillow 为 13.0.0。验证上传、后台检测、图片预览和原件下载，保留原环境供回滚。不要直接覆盖运行中的虚拟环境。
+
 ## 课堂环境配置
 
 [部署图](uml/deployment.puml) 对应 2026-12-13 验收的云主机。后文的域名示例面向新主机，已有云主机使用 IP 证书，保留现有证书路径、80 端口验证目录及自动续期任务。
@@ -47,7 +53,9 @@ sudo install -d -o cloud-drive -g cloud-drive -m 0700 /var/lib/cloud-drive
 ~~~bash
 cd /opt/cloud-drive
 python3.12 -m venv .venv
+.venv/bin/python -m pip install --upgrade 'pip>=26.2'
 .venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m pip check
 sudo install -d -o cloud-drive -g www-data -m 0755 /opt/cloud-drive/staticfiles
 ~~~
 

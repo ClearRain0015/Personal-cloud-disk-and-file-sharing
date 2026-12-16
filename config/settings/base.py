@@ -111,8 +111,8 @@ PRIVATE_STORAGE_ROOT = Path(os.environ.get("PRIVATE_STORAGE_ROOT") or BASE_DIR /
 CLAMD_SOCKET = os.environ.get("CLAMD_SOCKET", "")
 CONTENT_OCR = os.environ.get("CONTENT_OCR", "0") == "1"
 OCR_LANG = os.environ.get("OCR_LANG", "chi_sim+eng")
-UPLOAD_MAX_BYTES = int(os.environ.get("UPLOAD_MAX_BYTES", 50 * 1024**2))
-DRIVE_QUOTA_BYTES = int(os.environ.get("DRIVE_QUOTA_BYTES", 1024**3))
+UPLOAD_MAX_BYTES = int(os.environ.get("UPLOAD_MAX_BYTES", str(50 * 1024**2)))
+DRIVE_QUOTA_BYTES = int(os.environ.get("DRIVE_QUOTA_BYTES", str(1024**3)))
 FILE_UPLOAD_MAX_MEMORY_SIZE = 1024 * 1024
 DATA_UPLOAD_MAX_MEMORY_SIZE = 256 * 1024
 DATA_UPLOAD_MAX_NUMBER_FILES = 1

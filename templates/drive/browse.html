@@ -61,7 +61,7 @@
     <article class="item">
       <div class="identity">
         <span class="file-icon" title="{{ file.detected_type }}" aria-hidden="true"></span>
-        <div><button class="filename inspect" title="{{ file.display_name }}" data-folder="{{ file.folder.name }}" data-location="{% url 'drive:folder' file.folder_id %}">{{ file.display_name }}</button>
+        <div><button class="filename inspect" title="{{ file.display_name }}" data-folder="{% if query %}{{ file.folder.name }}{% else %}{{ folder.name }}{% endif %}" data-location="{% url 'drive:folder' file.folder_id %}">{{ file.display_name }}</button>
           {% if query %}<small><a href="{% url 'drive:folder' file.folder_id %}">{{ file.folder.name }}</a></small>{% endif %}
         </div>
       </div>

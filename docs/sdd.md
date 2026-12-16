@@ -6,13 +6,24 @@ Nginx 处理 HTTPS 和 /static/，应用请求通过 Unix socket 交给 uWSGI。
 
 | 模块 | 入口与职责 |
 | --- | --- |
-| config | settings/base.py 管理通用配置，dev.py 与 prod.py 分离环境，urls.py 装配路由。middleware.py 统一内容安全策略和分享缓存策略 |
+| config | settings/base.py 管理通用配置，dev.py 与 prod.py 分离环境，urls.py 装配路由。middleware.py 统一内容安全策略，并为账号、网盘、分享、积分、审计、运维和 API 响应设置禁止缓存指令 |
 | accounts | views.py 使用 Django auth 处理 Session 与密码，services.consume_attempts 在 MySQL 中维护跨进程限速窗口 |
 | drive | views.py 渲染网盘，services.py 处理所有权、文件操作及配额。validators.py 识别内容，storage.py 负责物理路径和原子移动 |
 | content_safety | 维护规则、文件指纹、检测结果及复检任务，统一控制下载、预览和分享。见[检测活动图](uml/content-safety.puml) |
 | points | 每日签到、余额和流水查询、永久扩容。积分中心与同源 API 共同调用 services.py |
 | sharing | services.py 处理令牌摘要、授权时限、撤销和原件次数。views.py 负责表单、预览、附件和共享历史 |
 | audit | services.record 写入结构化事件，middleware.AccessAuditMiddleware 记录对象及权限拒绝，views.py 提供个人操作记录及受权限控制的系统日志 |
+
+## 架构复查（2026-12-16）
+
+系统采用 Django 模块化单体，页面和 JSON 接口共用业务逻辑。目录搜索与排序由 [directory_listing](../drive/listing.py#L18) 统一处理，积分服务通过 [redeem](../points/services.py#L61) 在同一事务里完成扣分、扩容和记账。对当前课堂规模，建议继续保留单体部署，让数据库约束和事务覆盖关键写入。
+
+| 位置 | 复查结果 | 建议 |
+| --- | --- | --- |
+| [文件上传](../drive/services.py#L103) 与 [内容检测](../content_safety/services.py#L39) | drive 调用检测逻辑，content_safety 又读取 drive 的模型和存储。替换存储或测试检测器时需要同时了解两个模块。 | 优先将只需要文件流、类型和规则的检测函数与持久化分开。保留服务层对所有者、状态和配额的检查。 |
+| [共享下载](../sharing/services.py#L200) | 交付单会在文件和分享记录加锁后复核原件摘要，再记录放行次数。这保证签收记录对应正确版本，大文件也会延长锁持有时间。 | 先测相同文件并发下载时的事务耗时和锁等待。若确有瓶颈，可评估在不可变文件快照上预计算，提交前仍须复查摘要、版本、授权和剩余次数。 |
+| [目录查询](../drive/listing.py#L18) 与 [文件页](../templates/drive/browse.html) | 普通目录已复用当前目录名，搜索结果仍预取各自的文件夹。面包屑按层级查父目录，移动表单会加载当前用户全部目录。 | 本轮已消除逐文件查询。深目录和大量目录需分别做性能测试，再决定是否缓存路径或按层加载。 |
+| [审计异常](../audit/middleware.py#L8) | 业务模块从 HTTP 中间件导入 ResourceUnavailable，服务层与 HTTP 异常耦合。 | 后续将业务异常移入公共模块，在页面和 API 边界统一映射状态码，保留拒绝审计且避免重复记录。 |
 
 ## 数据与事务
 

@@ -32,7 +32,7 @@ def valid_id(value):
     except ValueError:
         return False
     weights = (7, 9, 10, 5, 8, 4, 2, 1, 6, 3, 7, 9, 10, 5, 8, 4, 2)
-    checksum = sum(int(digit) * weight for digit, weight in zip(value, weights))
+    checksum = sum(int(digit) * weight for digit, weight in zip(value[:-1], weights, strict=True))
     return "10x98765432"[checksum % 11] == value[-1]
 
 

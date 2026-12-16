@@ -88,7 +88,7 @@ def extract(path, kind):
     parts = []
     size = 0
     for part in pieces(path, kind):
-        size += len(part) + 1
+        size += len(part) + (1 if parts else 0)
         if size > MAX_TEXT:
             raise Incomplete
         parts.append(part)

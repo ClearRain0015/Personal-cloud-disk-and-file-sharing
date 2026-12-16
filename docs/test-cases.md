@@ -1,6 +1,6 @@
 # 功能与安全测试用例
 
-2026-12-13 首轮验收，2026-12-15 新增交付用例并执行完整自动化回归。默认使用独立 MySQL 实例、临时私有目录和 Django 测试客户端。A 是文件所有者，B 是其他账号。HTTP 数字表示响应状态码。标明缩小阈值或模拟引擎的条目检验应用行为。云端结果沿用前次部署记录。
+2026-12-13 首轮验收，2026-12-15 新增交付用例，2026-12-16 补充边界、缓存和查询次数验证并完成全量回归。默认使用独立 MySQL 实例、临时私有目录和 Django 测试客户端。A 是文件所有者，B 是其他账号。HTTP 数字表示响应状态码。标明缩小阈值或模拟引擎的条目检验应用行为。云端结果沿用前次部署记录。
 
 [测试计划](test-plan.md) · [需求清单](srs.md) · [风险及状态](threatmodel.md) · [执行报告](test-report.md) · [方法索引](test-evidence.md)
 
@@ -59,7 +59,7 @@
 | 编号与需求 | 场景和前置条件 | 操作步骤 | 预期结果 | 实际结果 | 判定与证据 |
 | --- | --- | --- | --- | --- | --- |
 | <a id="f31"></a>**F31**<br>FR12 | **会话和空间**<br>新账号和已有空间各一 | 匿名与登录后查询会话及空间 | 受保护读取需登录，已有配额保持 | 匿名空间 401，登录可查，已有空间总量 211、占用 5、可用 206 字节 | 通过<br>[E044](test-evidence.md#e044)、[E045](test-evidence.md#e045) |
-| <a id="f32"></a>**F32**<br>FR12 | **目录接口**<br>多层目录，目录与文件各 26 项 | 搜索文件，只翻目录页，再查询非法编号 | 返回路径与匹配项，两类独立分页 | 目录第 2 页、文件第 1 页，非法编号 400 | 通过<br>[E046](test-evidence.md#e046)、[E047](test-evidence.md#e047)、[E048](test-evidence.md#e048) |
+| <a id="f32"></a>**F32**<br>FR12 | **目录接口**<br>多层目录，目录与文件各 26 项 | 搜索、排序、独立翻页，核对非法编号和列表查询次数 | 返回路径与匹配项，两类独立分页 | 独立翻页和排序通过，非法编号 400，同目录 1 份与 4 份文件查询次数相同 | 通过<br>[E046](test-evidence.md#e046)、[E047](test-evidence.md#e047)、[E048](test-evidence.md#e048)、[E120](test-evidence.md#e120)、[E129](test-evidence.md#e129) |
 | <a id="f33"></a>**F33**<br>FR15 | **容量变更**<br>新空间及已有空间 | 扩容后上传，测试外层回滚和并发首次扩容 | 变更可累加，失败无残留 | 初始 10 字节并发增加 3 和 7 后为 20，根目录唯一 | 通过<br>[E049](test-evidence.md#e049)、[E050](test-evidence.md#e050)、[E052](test-evidence.md#e052) |
 | <a id="f34"></a>**F34**<br>FR13 | **每日签到**<br>当天未签到 | 依次用页面与 API 签到，另测上海零点前后 | 同日仅奖励一次，跨日可再奖励 | 同日余额 10、流水一条，跨日累计 20 分 | 通过<br>[E053](test-evidence.md#e053)、[E054](test-evidence.md#e054) |
 | <a id="f35"></a>**F35**<br>FR14 | **个人流水**<br>两个积分账户 | 查询各自余额、流水并重试历史兑换 | 仅返回本人数据和原兑换结果 | 账户隔离，重试返回原流水 | 通过<br>[E060](test-evidence.md#e060)、[E055](test-evidence.md#e055) |
@@ -92,14 +92,14 @@
 
 | 编号与需求 | 场景和前置条件 | 操作步骤 | 预期结果 | 实际结果 | 判定与证据 |
 | --- | --- | --- | --- | --- | --- |
-| <a id="s08"></a>**S08**<br>SR07 | **令牌和缓存**<br>带密码分享 | 核对持久化凭据、历史页、跳转地址、详情及缓存策略，复核日志 | 令牌和原始密码不进入展示与持久化日志 | 摘要、跳转和 no-store 断言通过，生产日志逐项核查留待现场 | 部分验证<br>[E081](test-evidence.md#e081)、[E082](test-evidence.md#e082)、[E100](test-evidence.md#e100) |
+| <a id="s08"></a>**S08**<br>SR07 | **令牌和缓存**<br>带密码分享 | 核对持久化凭据、历史页、跳转地址、详情及缓存策略，复核日志 | 令牌和原始密码不进入展示与持久化日志 | 摘要、跳转、个人页与分享页 no-store 断言通过，生产日志逐项核查留待现场 | 部分验证<br>[E081](test-evidence.md#e081)、[E082](test-evidence.md#e082)、[E100](test-evidence.md#e100)、[E128](test-evidence.md#e128) |
 | <a id="s09"></a>**S09**<br>SR08 | **存储边界**<br>隔离的静态和私有目录 | 令两目录相同或互为上下级，另测他人直接读取 | 拒绝重叠配置及越权读取 | 三种重叠均触发 ImproperlyConfigured，他人不能下载 | 通过<br>[E098](test-evidence.md#e098)、[E037](test-evidence.md#e037) |
 | <a id="s10"></a>**S10**<br>SR09 | **配额竞争**<br>剩余空间仅够一份 | 并发上传两份，另发超长请求并模拟清理失败 | 不会超额，清理可重试 | 并发仅一份成功，超长请求被拒，清理重试不重复释放 | 通过<br>[E034](test-evidence.md#e034)、[E040](test-evidence.md#e040)、[E043](test-evidence.md#e043)、[E036](test-evidence.md#e036) |
 | <a id="s11"></a>**S11**<br>SR10 | **跨账号隔离**<br>A、B 分别有文件和目录 | 跨账号查目录、移动、恢复、清理、读取检测结果和访问后台 | 禁止跨账号操作及普通用户管理权限 | 外部目录与缺失目录均 404，普通账号访问管理页 403 | 通过<br>[E037](test-evidence.md#e037)、[E038](test-evidence.md#e038)、[E048](test-evidence.md#e048)、[E071](test-evidence.md#e071)、[E074](test-evidence.md#e074)、[E078](test-evidence.md#e078)、[E014](test-evidence.md#e014) |
-| <a id="s12"></a>**S12**<br>SR11 | **分享授权重查**<br>访客已授权，下载只剩一次 | 并发下载，分别跨会话、过期、撤销、删除和还原后重试 | 仅一次成功，授权不继承，旧链接失效 | 最后一次下载仅一个请求获准，恢复后旧链接仍为 404 | 通过<br>[E083](test-evidence.md#e083)、[E084](test-evidence.md#e084)、[E088](test-evidence.md#e088)、[E091](test-evidence.md#e091)、[E092](test-evidence.md#e092)、[E093](test-evidence.md#e093)、[E097](test-evidence.md#e097)、[E076](test-evidence.md#e076) |
-| <a id="s13"></a>**S13**<br>SR02、SR06 | **来源地址**<br>开启可信代理模式 | 传入不同的真实地址与转发链，核对审计和 Nginx 模板 | 审计取可信来源，代理覆盖来访标头 | 应用取 203.0.113.8，配置覆盖来源标头，公网与日志比对未执行 | 部分验证<br>[E011](test-evidence.md#e011) |
+| <a id="s12"></a>**S12**<br>SR11 | **分享授权重查**<br>访客已授权，下载只剩一次 | 并发下载，分别跨会话、过期、撤销、删除和还原后重试 | 仅一次成功，授权不继承，旧链接失效，最多保留 20 个有效授权且不超过分享期限 | 最后一次下载仅一个请求获准，恢复后旧链接仍为 404 | 通过<br>[E083](test-evidence.md#e083)、[E084](test-evidence.md#e084)、[E088](test-evidence.md#e088)、[E091](test-evidence.md#e091)、[E092](test-evidence.md#e092)、[E093](test-evidence.md#e093)、[E097](test-evidence.md#e097)、[E076](test-evidence.md#e076)、[E126](test-evidence.md#e126)、[E127](test-evidence.md#e127) |
+| <a id="s13"></a>**S13**<br>SR02、SR06 | **来源地址**<br>开启可信代理模式 | 传入不同的真实地址与转发链，核对审计和 Nginx 模板 | 审计取可信来源，代理覆盖来访标头 | 应用取 203.0.113.8，配置覆盖来源标头，公网与日志比对未执行 | 部分验证<br>[E011](test-evidence.md#e011)、[E125](test-evidence.md#e125) |
 | <a id="s14"></a>**S14**<br>SR08 | **生产配置**<br>启用 prod，加载测试密钥与绝对路径 | 执行部署检查，核对监听和账号授权 | 零告警、最小权限、私有目录隔离 | 本次生产检查零告警，前次云端库只监听本机，运行与迁移账号分离仍待落实 | 部分验证<br>[配置检查](test-report.md#checks) |
-| <a id="s15"></a>**S15**<br>SR12 | **浏览器输出**<br>文本包含标记，图片包含元数据 | 分别预览文本、图片并下载原件 | 转义标记，移除图片元数据，附件禁止嗅探 | 预览已转义和重编码，原件有 attachment 与 nosniff | 通过<br>[E089](test-evidence.md#e089)、[E090](test-evidence.md#e090)、[E030](test-evidence.md#e030) |
+| <a id="s15"></a>**S15**<br>SR12 | **浏览器输出**<br>文本包含标记，图片包含元数据 | 分别预览文本、图片并下载原件 | 转义标记，移除图片元数据，附件禁止嗅探 | 文件名与文本已转义，图片已重编码，原件有 attachment 与 nosniff | 通过<br>[E089](test-evidence.md#e089)、[E090](test-evidence.md#e090)、[E030](test-evidence.md#e030)、[E130](test-evidence.md#e130) |
 
 ## S · 积分、文件安全与运维
 
@@ -108,8 +108,8 @@
 | <a id="s16"></a>**S16**<br>SR13 | **签到防重**<br>同一账号当天首次签到 | 并发签到并跨入口重试，另测跨零点 | 每日仅一条奖励与审计 | 余额 10，流水和成功审计各一条，次日可再签到 | 通过<br>[E053](test-evidence.md#e053)、[E054](test-evidence.md#e054)、[E063](test-evidence.md#e063) |
 | <a id="s17"></a>**S17**<br>SR14 | **兑换幂等和回滚**<br>同编号并发，另准备仅剩 50 分的账户 | 提交相同与不同编号，模拟写审计失败后重试 | 同编号只执行一次，不超支，失败整体回滚 | 四个不同请求返回一次 200 和三次 409，同编号只增一包，故障后重试成功 | 通过<br>[E055](test-evidence.md#e055)、[E056](test-evidence.md#e056)、[E058](test-evidence.md#e058)、[E060](test-evidence.md#e060)、[E062](test-evidence.md#e062)、[E064](test-evidence.md#e064)、[E065](test-evidence.md#e065) |
 | <a id="s18"></a>**S18**<br>SR15 | **敏感信息策略**<br>全角及零宽字符、例外短语、敏感文本和禁用指纹 | 校验命中范围，尝试公开分享和重复上传 | 例外只覆盖局部，结果不保存敏感原文 | 五类信息分别计数，公开分享未创建，禁用指纹返回 400 | 通过<br>[E012](test-evidence.md#e012)、[E013](test-evidence.md#e013)、[E014](test-evidence.md#e014)、[E024](test-evidence.md#e024) |
-| <a id="s19"></a>**S19**<br>SR16 | **结果有效性**<br>现有分享和历史文件 | 变更规则，模拟引擎失败、病毒命中、缓存版本变化、存储内容变化 | 过期策略、失败或隔离文件无法访问 | 旧分享被拒，失败延迟重试，摘要不符隔离，版本变化重新扫描 | 通过<br>[E015](test-evidence.md#e015)、[E018](test-evidence.md#e018)、[E019](test-evidence.md#e019)、[E020](test-evidence.md#e020)、[E021](test-evidence.md#e021) |
-| <a id="s20"></a>**S20**<br>SR17 | **解析上限**<br>小型归档和 PNG | 提交 201 项归档、缩小展开阈值、模拟 OCR 30 秒超时 | 超限停止解析，超时不得放行 | 两类超限均触发 Incomplete，嵌套包隔离，OCR 失败后原件 404 | 通过<br>[E023](test-evidence.md#e023)、[E101](test-evidence.md#e101)、[E102](test-evidence.md#e102) |
+| <a id="s19"></a>**S19**<br>SR16 | **结果有效性**<br>现有分享和历史文件 | 变更规则，模拟引擎失败、病毒命中、缓存版本变化、存储内容变化 | 过期策略、失败或隔离文件无法访问 | 旧分享被拒，引擎响应分段可读、截断报错，失败延迟重试，摘要不符隔离，版本变化重新扫描 | 通过<br>[E015](test-evidence.md#e015)、[E018](test-evidence.md#e018)、[E019](test-evidence.md#e019)、[E020](test-evidence.md#e020)、[E021](test-evidence.md#e021)、[E123](test-evidence.md#e123)、[E124](test-evidence.md#e124) |
+| <a id="s20"></a>**S20**<br>SR17 | **解析上限**<br>小型归档和 PNG | 提交 201 项归档、缩小展开阈值、模拟 OCR 30 秒超时 | 超限停止解析，超时不得放行 | 正文等于上限通过，正文和归档超限触发 Incomplete，嵌套包隔离，OCR 失败后原件 404 | 通过<br>[E023](test-evidence.md#e023)、[E101](test-evidence.md#e101)、[E102](test-evidence.md#e102)、[E121](test-evidence.md#e121)、[E122](test-evidence.md#e122) |
 | <a id="s21"></a>**S21**<br>SR18 | **风险确认**<br>警告文件和限次 EXE 分享 | 跨会话、跨文件或 301 秒后重放确认，分别打开和提交确认页 | 失效凭证不返回原件，提示页不扣次数 | 失效时重新提示，确认前计数 0，成功下载后 1 | 通过<br>[E016](test-evidence.md#e016)、[E017](test-evidence.md#e017)、[E103](test-evidence.md#e103) |
 | <a id="s22"></a>**S22**<br>SR19 | **复检权限与竞争**<br>无授权职员、超级用户和旧检测快照 | 尝试改规则与复检，再让旧扫描任务提交 | 拒绝越权操作，后发复检不被覆盖 | 越权操作 403，合法复检留痕，旧快照提交后仍 pending | 通过<br>[E025](test-evidence.md#e025)、[E104](test-evidence.md#e104)、[E105](test-evidence.md#e105) |
 | <a id="s23"></a>**S23**<br>SR20 | **同批次恢复**<br>准备版本、数据库与原件备份 | 在隔离环境恢复，逐个比较校验值、旧链接、配额和审计 | 内容、访问权限和账目同时一致 | 第四阶段安排，尚无恢复实测结果 | 待演练<br>[恢复计划](deployment.md) |

@@ -1,6 +1,6 @@
 # 自动化测试执行索引
 
-2026-12-13 首轮执行，2026-12-15 在独立 MySQL 8.4.13 实例执行 Django 测试。E001–E105 沿用首轮编号，E106–E119 对应新增的交付测试，编号按文件和方法组织。点击方法名可查看输入、断言和并发条件。故障注入产生的重试日志与最终断言分开判读。
+2026-12-13 首轮执行，2026-12-15 在独立 MySQL 8.4.13 实例执行 Django 测试。E001–E105 沿用首轮编号，E106–E119 对应新增的交付测试，E120 补录目录排序，E121–E130 对应 2026-12-16 新增的组件和页面测试。点击方法名可查看输入、断言和并发条件。故障注入产生的重试日志与最终断言分开判读。
 
 [逐项用例](test-cases.md) · [回归报告](test-report.md)
 
@@ -70,11 +70,12 @@
 | <a id="e045"></a>E045 | DriveApiTests.[test_new_account_space_and_existing_quota](../tests/test_drive_api.py#L48) | ok | [F31](test-cases.md#f31) |
 | <a id="e046"></a>E046 | DriveApiTests.[test_directory_and_search](../tests/test_drive_api.py#L61) | ok | [F32](test-cases.md#f32) |
 | <a id="e047"></a>E047 | DriveApiTests.[test_independent_pagination](../tests/test_drive_api.py#L84) | ok | [F32](test-cases.md#f32) |
-| <a id="e048"></a>E048 | DriveApiTests.[test_foreign_missing_and_invalid_folder](../tests/test_drive_api.py#L99) | ok | [F32](test-cases.md#f32)、[S03](test-cases.md#s03)、[S11](test-cases.md#s11) |
-| <a id="e049"></a>E049 | DriveApiTests.[test_grant_initializes_and_upload_uses_new_quota](../tests/test_drive_api.py#L112) | ok | [F33](test-cases.md#f33) |
-| <a id="e050"></a>E050 | DriveApiTests.[test_invalid_grant_and_outer_rollback](../tests/test_drive_api.py#L119) | ok | [F33](test-cases.md#f33) |
-| <a id="e051"></a>E051 | DriveApiTests.[test_readonly_usage_check](../tests/test_drive_api.py#L130) | ok | [F42](test-cases.md#f42) |
-| <a id="e052"></a>E052 | QuotaConcurrencyTests.[test_two_first_grants_accumulate](../tests/test_drive_api.py#L160) | ok | [F33](test-cases.md#f33) |
+| <a id="e120"></a>E120 | DriveApiTests.[test_sorting_files_and_search](../tests/test_drive_api.py#L102) | ok | [F32](test-cases.md#f32) |
+| <a id="e048"></a>E048 | DriveApiTests.[test_foreign_missing_and_invalid_folder](../tests/test_drive_api.py#L120) | ok | [F32](test-cases.md#f32)、[S03](test-cases.md#s03)、[S11](test-cases.md#s11) |
+| <a id="e049"></a>E049 | DriveApiTests.[test_grant_initializes_and_upload_uses_new_quota](../tests/test_drive_api.py#L133) | ok | [F33](test-cases.md#f33) |
+| <a id="e050"></a>E050 | DriveApiTests.[test_invalid_grant_and_outer_rollback](../tests/test_drive_api.py#L140) | ok | [F33](test-cases.md#f33) |
+| <a id="e051"></a>E051 | DriveApiTests.[test_readonly_usage_check](../tests/test_drive_api.py#L151) | ok | [F42](test-cases.md#f42) |
+| <a id="e052"></a>E052 | QuotaConcurrencyTests.[test_two_first_grants_accumulate](../tests/test_drive_api.py#L181) | ok | [F33](test-cases.md#f33) |
 
 ## test_points.py
 
@@ -167,3 +168,18 @@
 | <a id="e117"></a>E117 | DeliveryTests.[test_permanent_deletion_preserves_receipt](../tests/test_delivery.py#L186) | ok | [F44](test-cases.md#f44) |
 | <a id="e118"></a>E118 | DeliveryTests.[test_failed_audit_rolls_back_receipt](../tests/test_delivery.py#L198) | ok | [S27](test-cases.md#s27) |
 | <a id="e119"></a>E119 | ConcurrentDeliveryTests.[test_simultaneous_receipts_create_one_event](../tests/test_delivery.py#L209) | ok | [S27](test-cases.md#s27) |
+
+## test_review_contracts.py
+
+| 编号 | 测试类与方法 | 结果 | 对应用例 |
+| --- | --- | --- | --- |
+| <a id="e121"></a>E121 | ComponentTests.[test_text_budget_counts_only_actual_separators](../tests/test_review_contracts.py#L24) | ok | [S20](test-cases.md#s20) |
+| <a id="e122"></a>E122 | ComponentTests.[test_over_budget_text_stops_extraction](../tests/test_review_contracts.py#L30) | ok | [S20](test-cases.md#s20) |
+| <a id="e123"></a>E123 | ComponentTests.[test_scanner_reassembles_split_replies](../tests/test_review_contracts.py#L35) | ok | [S19](test-cases.md#s19) |
+| <a id="e124"></a>E124 | ComponentTests.[test_scanner_incomplete_reply_is_an_error](../tests/test_review_contracts.py#L40) | ok | [S19](test-cases.md#s19) |
+| <a id="e125"></a>E125 | ComponentTests.[test_audit_address_respects_proxy_configuration](../tests/test_review_contracts.py#L46) | ok | [S13](test-cases.md#s13) |
+| <a id="e126"></a>E126 | ComponentTests.[test_session_retains_only_twenty_live_shares](../tests/test_review_contracts.py#L55) | ok | [S12](test-cases.md#s12) |
+| <a id="e127"></a>E127 | ComponentTests.[test_share_expiry_caps_session_grant](../tests/test_review_contracts.py#L68) | ok | [S12](test-cases.md#s12) |
+| <a id="e128"></a>E128 | PageContractTests.[test_personal_pages_forbid_storage](../tests/test_review_contracts.py#L84) | ok | [S08](test-cases.md#s08) |
+| <a id="e129"></a>E129 | PageContractTests.[test_directory_query_count_is_independent_of_file_count](../tests/test_review_contracts.py#L94) | ok | [F32](test-cases.md#f32) |
+| <a id="e130"></a>E130 | PageContractTests.[test_private_filename_is_rendered_as_text](../tests/test_review_contracts.py#L108) | ok | [S15](test-cases.md#s15) |
