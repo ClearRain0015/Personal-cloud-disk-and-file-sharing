@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}创建分享{% endblock %}
+{% block content %}
+<section class="panel form-panel share-panel">
+  <a href="{% url 'drive:folder' file.folder_id %}">返回文件夹</a>
+  <h1>创建分享</h1>
+  <p class="file-name">{% include 'icon.html' with name='FileText' only %}{{ file.display_name }}</p>
+  {% if risk.value == 'private' %}<p class="notice">文件含敏感信息，仅可分享给指定账号。</p>
+  {% elif risk.value != 'clean' %}<p class="notice">内容检测结果为“{{ risk.label }}”。</p>{% endif %}
+  <form method="post" class="share-options" data-private="{{ risk.value }}">
+    {% csrf_token %}{{ form.non_field_errors }}
+    {% for field in form %}
+      <div class="option {{ field.name }}">
+        {% if field.name == 'require_receipt' %}
+          <label>{{ field }} 创建交付单，要求接收人签收</label>
+        {% else %}{{ field.label_tag }}{{ field }}{% endif %}
+        {% if field.help_text %}
+          <small id="{{ field.auto_id }}_helptext">{% if field.name == 'recipient' and risk.value == 'private' %}请填写接收人的用户名。{% else %}{{ field.help_text }}{% endif %}</small>
+        {% endif %}
+        {{ field.errors }}
+      </div>
+    {% endfor %}
+    <button class="button primary" type="submit">{% include 'icon.html' with name='Link2' only %}生成链接</button>
+  </form>
+</section>
+{% endblock %}

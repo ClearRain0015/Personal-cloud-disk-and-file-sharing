@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1020 613" width="1020" height="613" role="img" aria-label="02   数据关系  /  箭头从主体指向关联数据">
+<defs><marker id="arr" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8z" fill="#547089"/></marker></defs>
+<rect width="100%" height="100%" rx="16" fill="#FAFCFF"/>
+<g font-family="Microsoft YaHei, PingFang SC, sans-serif">
+<text x="24" y="36" text-anchor="start" font-size="23" font-weight="700" fill="#15304B">02   数据关系  /  箭头从主体指向关联数据</text>
+<rect x="24" y="66" width="282" height="82" rx="12" fill="#E0F6F2" stroke="#087B74" stroke-width="1.6"/>
+<text x="165" y="98" text-anchor="middle" font-size="18" font-weight="700" fill="#15304B">DriveSpace · 每人至多 1 个</text>
+<text x="165" y="126" text-anchor="middle" font-size="16" font-weight="400" fill="#087B74">配额、占用、根目录</text>
+<rect x="369" y="66" width="282" height="82" rx="12" fill="#EAF2FF" stroke="#3972C3" stroke-width="1.6"/>
+<text x="510" y="98" text-anchor="middle" font-size="18" font-weight="700" fill="#15304B">User · 登录身份</text>
+<text x="510" y="126" text-anchor="middle" font-size="16" font-weight="400" fill="#3972C3">文件所有者 / 接收人</text>
+<rect x="714" y="66" width="282" height="82" rx="12" fill="#F0ECFF" stroke="#7355BA" stroke-width="1.6"/>
+<text x="855" y="98" text-anchor="middle" font-size="18" font-weight="700" fill="#15304B">PointsAccount · 至多 1 个</text>
+<text x="855" y="126" text-anchor="middle" font-size="16" font-weight="400" fill="#7355BA">余额、累计扩容</text>
+<rect x="24" y="203" width="282" height="82" rx="12" fill="#E0F6F2" stroke="#087B74" stroke-width="1.6"/>
+<text x="165" y="235" text-anchor="middle" font-size="18" font-weight="700" fill="#15304B">Folder · 目录树</text>
+<text x="165" y="263" text-anchor="middle" font-size="16" font-weight="400" fill="#087B74">parent 指回自身表</text>
+<rect x="369" y="203" width="282" height="82" rx="12" fill="#EAF2FF" stroke="#3972C3" stroke-width="1.6"/>
+<text x="510" y="235" text-anchor="middle" font-size="18" font-weight="700" fill="#15304B">StoredFile · 多个</text>
+<text x="510" y="263" text-anchor="middle" font-size="16" font-weight="400" fill="#3972C3">名称、存储键、分享版本</text>
+<rect x="714" y="203" width="282" height="82" rx="12" fill="#F0ECFF" stroke="#7355BA" stroke-width="1.6"/>
+<text x="855" y="235" text-anchor="middle" font-size="18" font-weight="700" fill="#15304B">Entry · 多笔流水</text>
+<text x="855" y="263" text-anchor="middle" font-size="16" font-weight="400" fill="#7355BA">签到日 / 兑换 UUID</text>
+<rect x="24" y="340" width="282" height="82" rx="12" fill="#FFF3DF" stroke="#B86A10" stroke-width="1.6"/>
+<text x="165" y="372" text-anchor="middle" font-size="18" font-weight="700" fill="#15304B">Scan · 至多 1 条</text>
+<text x="165" y="400" text-anchor="middle" font-size="16" font-weight="400" fill="#B86A10">内容摘要、状态、策略版本</text>
+<rect x="369" y="340" width="282" height="82" rx="12" fill="#EAF2FF" stroke="#3972C3" stroke-width="1.6"/>
+<text x="510" y="372" text-anchor="middle" font-size="18" font-weight="700" fill="#15304B">ShareLink · 多条</text>
+<text x="510" y="400" text-anchor="middle" font-size="16" font-weight="400" fill="#3972C3">接收人、权限、限次</text>
+<rect x="714" y="340" width="282" height="82" rx="12" fill="#E0F6F2" stroke="#087B74" stroke-width="1.6"/>
+<text x="855" y="372" text-anchor="middle" font-size="18" font-weight="700" fill="#15304B">ShareAccessLog · 多条</text>
+<text x="855" y="400" text-anchor="middle" font-size="16" font-weight="400" fill="#087B74">访问人、操作、结果</text>
+<rect x="369" y="477" width="282" height="82" rx="12" fill="#FFF3DF" stroke="#B86A10" stroke-width="1.6"/>
+<text x="510" y="509" text-anchor="middle" font-size="18" font-weight="700" fill="#15304B">Delivery · 可选 1 张</text>
+<text x="510" y="537" text-anchor="middle" font-size="16" font-weight="400" fill="#B86A10">原名、摘要、放行与签收</text>
+<path d="M369 107 L309 107" fill="none" stroke="#547089" stroke-width="2.2" marker-end="url(#arr)"/>
+<path d="M651 107 L711 107" fill="none" stroke="#547089" stroke-width="2.2" marker-end="url(#arr)"/>
+<path d="M165 148 L165 200" fill="none" stroke="#547089" stroke-width="2.2" marker-end="url(#arr)"/>
+<path d="M510 148 L510 200" fill="none" stroke="#547089" stroke-width="2.2" marker-end="url(#arr)"/>
+<path d="M855 148 L855 200" fill="none" stroke="#547089" stroke-width="2.2" marker-end="url(#arr)"/>
+<path d="M306 244 L366 244" fill="none" stroke="#547089" stroke-width="2.2" marker-end="url(#arr)"/>
+<path d="M419.76 285 V312.5 H255.24 L255.24 337" fill="none" stroke="#547089" stroke-width="2.2" marker-end="url(#arr)"/>
+<path d="M510 285 L510 337" fill="none" stroke="#547089" stroke-width="2.2" marker-end="url(#arr)"/>
+<path d="M651 381 L711 381" fill="none" stroke="#547089" stroke-width="2.2" marker-end="url(#arr)"/>
+<path d="M510 422 L510 474" fill="none" stroke="#547089" stroke-width="2.2" marker-end="url(#arr)"/>
+</g></svg>

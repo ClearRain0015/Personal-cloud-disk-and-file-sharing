@@ -1,0 +1,44 @@
+@startuml
+title 签到与永久扩容
+hide footbox
+actor "已登录用户" as Member
+participant "页面表单 / JSON API" as Web
+participant "points" as Points
+participant "drive" as Drive
+database "MySQL / InnoDB" as DB
+
+== 北京时间每日签到 ==
+Member -> Web : POST 签到 + CSRF
+Web -> Points : check_in(request)
+Points -> DB : 获取或初始化积分账户
+group 入账事务
+  Points -> DB : 锁定积分账户，查询当天签到流水
+  alt 今日已签到
+    Points --> Web : 返回原流水
+  else 首次签到
+    Points -> DB : 增加 10 分，写入流水与审计
+    Points --> Web : 返回新流水
+  end
+end
+Web --> Member : 返回 JSON 或跳回积分中心
+
+== 永久扩容 ==
+Member -> Web : POST 兑换 + CSRF + 请求 UUID
+Web -> Points : redeem(request, request_id)
+group 兑换事务
+  Points -> DB : 锁定积分账户，按账户和 UUID 查流水
+  alt 已成功兑换
+    Points --> Web : 返回原流水
+  else 余额不足或整包超出 1 GiB
+    Points --> Web : 拒绝本次兑换
+  else 可兑换
+    Points -> DB : 扣 50 分，累计兑换量增加 100 MiB
+    Points -> Drive : increase_quota(owner, 104857600)
+    Drive -> DB : 按需初始化网盘，锁定并增加总配额
+    Points -> DB : 写入兑换流水与审计
+    note over Points, DB : 任一步失败，整笔事务回滚
+    Points --> Web : 返回新流水
+  end
+end
+Web --> Member : 返回 JSON 或跳回积分中心
+@enduml

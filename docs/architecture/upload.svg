@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1020 613" width="1020" height="613" role="img" aria-label="03   上传  /  从表单到私有原件，再到访问决策">
+<defs><marker id="arr" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8z" fill="#547089"/></marker></defs>
+<rect width="100%" height="100%" rx="16" fill="#FAFCFF"/>
+<g font-family="Microsoft YaHei, PingFang SC, sans-serif">
+<text x="24" y="36" text-anchor="start" font-size="23" font-weight="700" fill="#15304B">03   上传  /  从表单到私有原件，再到访问决策</text>
+<rect x="24" y="66" width="282" height="82" rx="12" fill="#EAF2FF" stroke="#3972C3" stroke-width="1.6"/>
+<text x="165" y="98" text-anchor="middle" font-size="18" font-weight="700" fill="#15304B">01   upload</text>
+<text x="165" y="126" text-anchor="middle" font-size="16" font-weight="400" fill="#3972C3">UploadForm · 单个文件</text>
+<rect x="369" y="66" width="282" height="82" rx="12" fill="#EAF2FF" stroke="#3972C3" stroke-width="1.6"/>
+<text x="510" y="98" text-anchor="middle" font-size="18" font-weight="700" fill="#15304B">02   stage_upload</text>
+<text x="510" y="126" text-anchor="middle" font-size="16" font-weight="400" fill="#3972C3">分块暂存、累计字节</text>
+<rect x="714" y="66" width="282" height="82" rx="12" fill="#EAF2FF" stroke="#3972C3" stroke-width="1.6"/>
+<text x="855" y="98" text-anchor="middle" font-size="18" font-weight="700" fill="#15304B">03   validate_content</text>
+<text x="855" y="126" text-anchor="middle" font-size="16" font-weight="400" fill="#3972C3">prepare · 类型、策略、摘要</text>
+<rect x="24" y="203" width="282" height="82" rx="12" fill="#E0F6F2" stroke="#087B74" stroke-width="1.6"/>
+<text x="165" y="235" text-anchor="middle" font-size="18" font-weight="700" fill="#15304B">06   提交数据库</text>
+<text x="165" y="263" text-anchor="middle" font-size="16" font-weight="400" fill="#087B74">文件、检测、容量、审计</text>
+<rect x="369" y="203" width="282" height="82" rx="12" fill="#E0F6F2" stroke="#087B74" stroke-width="1.6"/>
+<text x="510" y="235" text-anchor="middle" font-size="18" font-weight="700" fill="#15304B">05   publish</text>
+<text x="510" y="263" text-anchor="middle" font-size="16" font-weight="400" fill="#087B74">同文件系统移动原件</text>
+<rect x="714" y="203" width="282" height="82" rx="12" fill="#E0F6F2" stroke="#087B74" stroke-width="1.6"/>
+<text x="855" y="235" text-anchor="middle" font-size="18" font-weight="700" fill="#15304B">04   _lock_space</text>
+<text x="855" y="263" text-anchor="middle" font-size="16" font-weight="400" fill="#087B74">复查目录、配额与重名</text>
+<rect x="24" y="340" width="282" height="82" rx="12" fill="#FFF3DF" stroke="#B86A10" stroke-width="1.6"/>
+<text x="165" y="372" text-anchor="middle" font-size="18" font-weight="700" fill="#15304B">07   需要后台扫描时</text>
+<text x="165" y="400" text-anchor="middle" font-size="16" font-weight="400" fill="#B86A10">candidates → scan_one</text>
+<rect x="369" y="340" width="282" height="82" rx="12" fill="#FFF3DF" stroke="#B86A10" stroke-width="1.6"/>
+<text x="510" y="372" text-anchor="middle" font-size="18" font-weight="700" fill="#15304B">08   checked_content</text>
+<text x="510" y="400" text-anchor="middle" font-size="16" font-weight="400" fill="#B86A10">指纹、引擎、提取与匹配</text>
+<rect x="714" y="340" width="282" height="82" rx="12" fill="#E0F6F2" stroke="#087B74" stroke-width="1.6"/>
+<text x="855" y="372" text-anchor="middle" font-size="18" font-weight="700" fill="#15304B">09   复核后写回</text>
+<text x="855" y="400" text-anchor="middle" font-size="16" font-weight="400" fill="#087B74">文件锁与检测记录锁</text>
+<rect x="24" y="477" width="282" height="82" rx="12" fill="#FCEAED" stroke="#B64256" stroke-width="1.6"/>
+<text x="165" y="509" text-anchor="middle" font-size="18" font-weight="700" fill="#15304B">拒绝访问</text>
+<text x="165" y="537" text-anchor="middle" font-size="16" font-weight="400" fill="#B64256">待检、失败、隔离</text>
+<rect x="369" y="477" width="282" height="82" rx="12" fill="#F0ECFF" stroke="#7355BA" stroke-width="1.6"/>
+<text x="510" y="509" text-anchor="middle" font-size="18" font-weight="700" fill="#15304B">10   访问时重新判断</text>
+<text x="510" y="537" text-anchor="middle" font-size="16" font-weight="400" fill="#7355BA">require_access 调用 state_for</text>
+<rect x="714" y="477" width="282" height="82" rx="12" fill="#F0ECFF" stroke="#7355BA" stroke-width="1.6"/>
+<text x="855" y="509" text-anchor="middle" font-size="18" font-weight="700" fill="#15304B">按状态继续</text>
+<text x="855" y="537" text-anchor="middle" font-size="16" font-weight="400" fill="#7355BA">授权、指定账号、风险确认</text>
+<path d="M306 107 L366 107" fill="none" stroke="#547089" stroke-width="2.2" marker-end="url(#arr)"/>
+<path d="M651 107 L711 107" fill="none" stroke="#547089" stroke-width="2.2" marker-end="url(#arr)"/>
+<path d="M855 148 L855 200" fill="none" stroke="#547089" stroke-width="2.2" marker-end="url(#arr)"/>
+<path d="M714 244 L654 244" fill="none" stroke="#547089" stroke-width="2.2" marker-end="url(#arr)"/>
+<path d="M369 244 L309 244" fill="none" stroke="#547089" stroke-width="2.2" marker-end="url(#arr)"/>
+<path d="M165 285 L165 337" fill="none" stroke="#547089" stroke-width="2.2" marker-end="url(#arr)"/>
+<path d="M306 381 L366 381" fill="none" stroke="#547089" stroke-width="2.2" marker-end="url(#arr)"/>
+<path d="M651 381 L711 381" fill="none" stroke="#547089" stroke-width="2.2" marker-end="url(#arr)"/>
+<path d="M764.76 422 V449.5 H600.24 L600.24 474" fill="none" stroke="#547089" stroke-width="2.2" marker-end="url(#arr)"/>
+<path d="M369 518 L309 518" fill="none" stroke="#547089" stroke-width="2.2" marker-end="url(#arr)"/>
+<path d="M651 518 L711 518" fill="none" stroke="#547089" stroke-width="2.2" marker-end="url(#arr)"/>
+</g></svg>

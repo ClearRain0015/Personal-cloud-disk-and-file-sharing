@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}确认下载{% endblock %}
+{% block content %}
+<section class="panel form-panel">
+  <h1>下载前请确认</h1>
+  <p class="file-name">{{ file.display_name }} · {{ file.size_bytes|filesizeformat }}</p>
+  <p>文件可能包含敏感信息或可执行内容。请确认来源和用途，运行程序前请核实发布者。</p>
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="confirmation" value="{{ confirmation }}">
+    <button class="button primary" type="submit">确认并下载</button>
+  </form>
+  {% if share_id %}
+    <p><a href="{% url 'sharing:detail' share_id %}">下载后返回分享详情</a></p>
+  {% endif %}
+</section>
+{% endblock %}

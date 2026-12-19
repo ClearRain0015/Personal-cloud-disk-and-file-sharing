@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}积分中心{% endblock %}
+{% block content %}
+<h1>积分中心</h1>
+<div class="rewards">
+<section class="panel balance">
+  <h2>{% include 'icon.html' with name='Coins' only %}可用积分 <b>{{ summary.balance }}</b></h2>
+  <div class="drive-tools">
+    {% if summary.checked_in %}
+      <strong>今天已签到</strong>
+    {% else %}
+      <form method="post" action="{% url 'points:check_in' %}">
+        {% csrf_token %}
+        <button class="button primary">签到领 {{ summary.daily_points }} 分</button>
+      </form>
+    {% endif %}
+    <span class="subtle">每天北京时间零点更新</span>
+  </div>
+</section>
+<section class="panel">
+  <h2>{% include 'icon.html' with name='HardDrive' only %}永久扩容</h2>
+  <p>网盘总容量 {{ space.quota_bytes|filesizeformat }}，已兑换 {{ summary.redeemed_bytes|filesizeformat }}。</p>
+  <p>每 {{ summary.pack_cost }} 分兑换 100 MiB，累计上限 1 GiB。还可兑换 {{ summary.packs_left }} 次。</p>
+  {% if summary.can_redeem %}
+    <form method="post" action="{% url 'points:redeem' %}">
+      {% csrf_token %}
+      <input type="hidden" name="request_id" value="{{ request_id }}">
+      <button class="button primary">花 {{ summary.pack_cost }} 分兑换 100 MiB</button>
+    </form>
+  {% elif summary.packs_left %}
+    <p class="subtle">攒满 {{ summary.pack_cost }} 分即可兑换。</p>
+  {% endif %}
+</section>
+</div>
+<h2>积分明细</h2>
+<div class="table-frame">
+  <table>
+    <thead><tr><th>时间</th><th>项目</th><th>积分变动</th><th>余额</th></tr></thead>
+    <tbody>
+      {% for entry in page_obj %}
+        <tr>
+          <td>{{ entry.created_at|date:"Y-m-d H:i" }}</td>
+          <td>{% if entry.checkin_date %}每日签到{% else %}扩容 {{ entry.granted_bytes|filesizeformat }}{% endif %}</td>
+          <td>{% if entry.points > 0 %}+{% endif %}{{ entry.points }}</td>
+          <td>{{ entry.balance_after }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="4" class="empty">暂无积分记录</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% include "pagination.html" %}
+{% endblock %}

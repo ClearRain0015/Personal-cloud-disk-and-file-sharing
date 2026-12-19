@@ -1,0 +1,16 @@
+[Unit]
+Description=Clean up Cloud Drive files and expired sessions
+
+[Service]
+Type=oneshot
+User=cloud-drive
+Group=cloud-drive
+WorkingDirectory=/opt/cloud-drive
+EnvironmentFile=/etc/cloud-drive/app.env
+ExecStart=/opt/cloud-drive/.venv/bin/python manage.py maintain_cloud_drive
+ExecStart=/opt/cloud-drive/.venv/bin/python manage.py clearsessions
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/cloud-drive

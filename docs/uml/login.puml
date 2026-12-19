@@ -1,0 +1,24 @@
+@startuml
+title 登录与会话
+actor "用户" as User
+participant "Django 登录视图" as View
+participant "限速服务" as Limit
+participant "Django Auth / Session" as Auth
+participant "审计" as Audit
+User -> View : 提交表单及 CSRF 凭证
+View -> Limit : 检查账号标识与可信 IP
+alt 受限
+  View -> Audit : 记录受控拒绝事件
+  View --> User : 限速响应
+else 允许尝试
+  View -> Auth : authenticate
+  alt 凭据有效
+    View -> Auth : login / 更新 Session
+    View -> Audit : 登录成功
+    View --> User : 跳转网盘
+  else 凭据不匹配
+    View -> Audit : 登录失败
+    View --> User : 统一失败信息
+  end
+end
+@enduml

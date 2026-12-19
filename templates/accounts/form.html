@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<section class="panel form-panel">
+  {% if login_page or registration %}<img src="{% static 'mark.svg' %}" width="48" height="48" alt="">{% endif %}
+  <h1>{% if login_page %}登录{% else %}{{ title }}{% endif %}</h1>
+  {% if profile %}<p class="subtle">{{ user.username }} · <a href="{% url 'accounts:password' %}">修改密码</a></p>{% endif %}
+  {% if notice %}<p class="notice error" role="alert">{{ notice }}</p>{% endif %}
+  <form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+    <button class="button primary" type="submit">{{ action }} {% include 'icon.html' with name='ArrowRight' only %}</button>
+  </form>
+  {% if login_page %}<p class="switch">还没有账号？<a href="{% url 'accounts:register' %}">创建账号</a></p>{% endif %}
+  {% if registration %}<p class="switch">已有账号？<a href="{% url 'accounts:login' %}">登录</a></p>{% endif %}
+</section>
+{% endblock %}

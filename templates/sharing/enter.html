@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}打开分享{% endblock %}
+{% block head %}<script src="{% static 'share.js' %}" defer></script>{% endblock %}
+{% block content %}
+<section class="panel form-panel">
+  <h1>打开分享</h1>
+  <p id="share-status" role="status">正在打开链接…</p>
+  <noscript><p>请启用 JavaScript，再打开分享链接。</p></noscript>
+  <form method="post" id="share-entry" action="{% url 'sharing:enter' %}">
+    {% csrf_token %}<input name="token" type="hidden">
+  </form>
+</section>
+{% endblock %}

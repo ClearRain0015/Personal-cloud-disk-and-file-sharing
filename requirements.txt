@@ -1,0 +1,8 @@
+Django==5.2.20
+mysqlclient==2.3.2
+Pillow==13.0.0; python_version >= "3.11"
+# Legacy classroom runtime only. See docs/deployment.md before releasing.
+Pillow==12.3.0; python_version == "3.10"
+pypdf==7.3.1
+pyahocorasick==2.3.1
+defusedxml==0.7.1

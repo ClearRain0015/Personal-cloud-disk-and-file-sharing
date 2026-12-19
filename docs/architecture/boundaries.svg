@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1020 613" width="1020" height="613" role="img" aria-label="01   信任边界  /  谁把什么交给了谁">
+<defs><marker id="arr" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8z" fill="#547089"/></marker></defs>
+<rect width="100%" height="100%" rx="16" fill="#FAFCFF"/>
+<g font-family="Microsoft YaHei, PingFang SC, sans-serif">
+<text x="24" y="36" text-anchor="start" font-size="23" font-weight="700" fill="#15304B">01   信任边界  /  谁把什么交给了谁</text>
+<rect x="24" y="66" width="282" height="82" rx="12" fill="#EAF2FF" stroke="#3972C3" stroke-width="1.6"/>
+<text x="165" y="98" text-anchor="middle" font-size="18" font-weight="700" fill="#15304B">浏览器 · B1 / B6</text>
+<text x="165" y="126" text-anchor="middle" font-size="16" font-weight="400" fill="#3972C3">凭据、原件与页面</text>
+<rect x="369" y="66" width="282" height="82" rx="12" fill="#EAF2FF" stroke="#3972C3" stroke-width="1.6"/>
+<text x="510" y="98" text-anchor="middle" font-size="18" font-weight="700" fill="#15304B">Nginx · HTTPS</text>
+<text x="510" y="126" text-anchor="middle" font-size="16" font-weight="400" fill="#3972C3">覆盖代理标头、限制请求体</text>
+<rect x="714" y="66" width="282" height="82" rx="12" fill="#E0F6F2" stroke="#087B74" stroke-width="1.6"/>
+<text x="855" y="98" text-anchor="middle" font-size="18" font-weight="700" fill="#15304B">静态资源</text>
+<text x="855" y="126" text-anchor="middle" font-size="16" font-weight="400" fill="#087B74">/static/ · CSS / JS</text>
+<rect x="24" y="203" width="282" height="82" rx="12" fill="#F0ECFF" stroke="#7355BA" stroke-width="1.6"/>
+<text x="165" y="235" text-anchor="middle" font-size="18" font-weight="700" fill="#15304B">GitHub · B8</text>
+<text x="165" y="263" text-anchor="middle" font-size="16" font-weight="400" fill="#7355BA">受控分支与提交号</text>
+<rect x="369" y="203" width="282" height="82" rx="12" fill="#EAF2FF" stroke="#3972C3" stroke-width="1.6"/>
+<text x="510" y="235" text-anchor="middle" font-size="18" font-weight="700" fill="#15304B">uWSGI → Django · B2</text>
+<text x="510" y="263" text-anchor="middle" font-size="16" font-weight="400" fill="#3972C3">Unix socket · 业务服务</text>
+<rect x="714" y="203" width="282" height="82" rx="12" fill="#E0F6F2" stroke="#087B74" stroke-width="1.6"/>
+<text x="855" y="235" text-anchor="middle" font-size="18" font-weight="700" fill="#15304B">MySQL · B3</text>
+<text x="855" y="263" text-anchor="middle" font-size="16" font-weight="400" fill="#087B74">会话、元数据、流水、审计</text>
+<rect x="24" y="340" width="282" height="82" rx="12" fill="#F0ECFF" stroke="#7355BA" stroke-width="1.6"/>
+<text x="165" y="372" text-anchor="middle" font-size="18" font-weight="700" fill="#15304B">运维与发布 · B5</text>
+<text x="165" y="400" text-anchor="middle" font-size="16" font-weight="400" fill="#7355BA">配置、版本与备份</text>
+<rect x="369" y="340" width="282" height="82" rx="12" fill="#E0F6F2" stroke="#087B74" stroke-width="1.6"/>
+<text x="510" y="372" text-anchor="middle" font-size="18" font-weight="700" fill="#15304B">私有目录 · B4</text>
+<text x="510" y="400" text-anchor="middle" font-size="16" font-weight="400" fill="#087B74">暂存区与随机键原件</text>
+<rect x="714" y="340" width="282" height="82" rx="12" fill="#FFF3DF" stroke="#B86A10" stroke-width="1.6"/>
+<text x="855" y="372" text-anchor="middle" font-size="18" font-weight="700" fill="#15304B">scan_content</text>
+<text x="855" y="400" text-anchor="middle" font-size="16" font-weight="400" fill="#B86A10">读取待检记录与私有原件</text>
+<rect x="714" y="477" width="282" height="82" rx="12" fill="#FFF3DF" stroke="#B86A10" stroke-width="1.6"/>
+<text x="855" y="509" text-anchor="middle" font-size="18" font-weight="700" fill="#15304B">检测引擎 · B7</text>
+<text x="855" y="537" text-anchor="middle" font-size="16" font-weight="400" fill="#B86A10">ClamAV / Tesseract</text>
+<path d="M306 107 L366 107" fill="none" stroke="#547089" stroke-width="2.2" marker-end="url(#arr)"/>
+<path d="M651 107 L711 107" fill="none" stroke="#547089" stroke-width="2.2" marker-end="url(#arr)"/>
+<path d="M510 148 L510 200" fill="none" stroke="#547089" stroke-width="2.2" marker-end="url(#arr)"/>
+<path d="M651 244 L711 244" fill="none" stroke="#547089" stroke-width="2.2" marker-end="url(#arr)"/>
+<path d="M510 285 L510 337" fill="none" stroke="#547089" stroke-width="2.2" marker-end="url(#arr)"/>
+<path d="M165 285 L165 337" fill="none" stroke="#547089" stroke-width="2.2" marker-end="url(#arr)"/>
+<path d="M306 381 L366 381" fill="none" stroke="#547089" stroke-width="2.2" marker-end="url(#arr)"/>
+<path d="M855 285 L855 337" fill="none" stroke="#547089" stroke-width="2.2" marker-end="url(#arr)"/>
+<path d="M651 381 L711 381" fill="none" stroke="#547089" stroke-width="2.2" marker-end="url(#arr)"/>
+<path d="M855 422 L855 474" fill="none" stroke="#547089" stroke-width="2.2" marker-end="url(#arr)"/>
+</g></svg>

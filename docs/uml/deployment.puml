@@ -1,0 +1,37 @@
+@startuml
+title 课堂演示环境部署
+left to right direction
+node "浏览器" as Browser
+cloud "GitHub\ndevelop-modular" as Git
+node "Ubuntu 22.04 LTS" {
+  node "Nginx" as Proxy
+  node "uWSGI / Python 3.10" as Server {
+    artifact "Django 5.2 WSGI" as App
+  }
+  node "systemd 定时任务" {
+    component "Git 发布" as Update
+    component "证书续期" as Cert
+    component "文件扫描" as Scan
+    component "每日维护" as Timer
+  }
+  database "MySQL 8.0" as DB
+  folder "staticfiles" as Static
+  folder "/var/lib/cloud-drive" as Private
+  component "ClamAV / Tesseract" as Engine
+}
+Browser --> Proxy : HTTPS 443
+Proxy --> Server : uwsgi 协议\n/run/cloud-drive/uwsgi.sock
+Proxy --> Static : /static/
+App --> DB : 本机 TCP 3306
+App --> Private : 私有文件
+Update --> Git : git fetch
+Update --> Server : 切换版本并重启
+Update --> Static : collectstatic
+Update --> DB : 备份与迁移
+Cert --> Proxy : HTTP-01 验证与重载
+Scan --> Engine : 病毒检测与 OCR
+Scan --> Private : 只读
+Scan --> DB : 检测状态
+Timer --> DB : 清理会话和限流记录
+Timer --> Private : 重试删除
+@enduml

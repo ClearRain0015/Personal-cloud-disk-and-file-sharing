@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1020 613" width="1020" height="613" role="img" aria-label="04   交付单  /  从链接到两次独立的提交">
+<defs><marker id="arr" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8z" fill="#547089"/></marker></defs>
+<rect width="100%" height="100%" rx="16" fill="#FAFCFF"/>
+<g font-family="Microsoft YaHei, PingFang SC, sans-serif">
+<text x="24" y="36" text-anchor="start" font-size="23" font-weight="700" fill="#15304B">04   交付单  /  从链接到两次独立的提交</text>
+<rect x="24" y="66" width="282" height="82" rx="12" fill="#EAF2FF" stroke="#3972C3" stroke-width="1.6"/>
+<text x="165" y="98" text-anchor="middle" font-size="18" font-weight="700" fill="#15304B">01   create_link</text>
+<text x="165" y="126" text-anchor="middle" font-size="16" font-weight="400" fill="#3972C3">接收人、版本、摘要</text>
+<rect x="369" y="66" width="282" height="82" rx="12" fill="#EAF2FF" stroke="#3972C3" stroke-width="1.6"/>
+<text x="510" y="98" text-anchor="middle" font-size="18" font-weight="700" fill="#15304B">02   enter / unlock</text>
+<text x="510" y="126" text-anchor="middle" font-size="16" font-weight="400" fill="#3972C3">会话持有证明、提取密码</text>
+<rect x="714" y="66" width="282" height="82" rx="12" fill="#EAF2FF" stroke="#3972C3" stroke-width="1.6"/>
+<text x="855" y="98" text-anchor="middle" font-size="18" font-weight="700" fill="#15304B">03   _authorize_read</text>
+<text x="855" y="126" text-anchor="middle" font-size="16" font-weight="400" fill="#3972C3">账号、内容、次数与确认</text>
+<rect x="24" y="203" width="282" height="82" rx="12" fill="#E0F6F2" stroke="#087B74" stroke-width="1.6"/>
+<text x="165" y="235" text-anchor="middle" font-size="18" font-weight="700" fill="#15304B">06   再次授权</text>
+<text x="165" y="263" text-anchor="middle" font-size="16" font-weight="400" fill="#087B74">复核版本、摘要与文件对象</text>
+<rect x="369" y="203" width="282" height="82" rx="12" fill="#E0F6F2" stroke="#087B74" stroke-width="1.6"/>
+<text x="510" y="235" text-anchor="middle" font-size="18" font-weight="700" fill="#15304B">05   locked_link</text>
+<text x="510" y="263" text-anchor="middle" font-size="16" font-weight="400" fill="#087B74">文件 → 分享 → 交付单</text>
+<rect x="714" y="203" width="282" height="82" rx="12" fill="#FFF3DF" stroke="#B86A10" stroke-width="1.6"/>
+<text x="855" y="235" text-anchor="middle" font-size="18" font-weight="700" fill="#15304B">04   事务外读取</text>
+<text x="855" y="263" text-anchor="middle" font-size="16" font-weight="400" fill="#B86A10">保留句柄、计算 SHA-256</text>
+<rect x="24" y="340" width="282" height="82" rx="12" fill="#E0F6F2" stroke="#087B74" stroke-width="1.6"/>
+<text x="165" y="372" text-anchor="middle" font-size="18" font-weight="700" fill="#15304B">07   _record_release</text>
+<text x="165" y="400" text-anchor="middle" font-size="16" font-weight="400" fill="#087B74">计次、首次放行、日志</text>
+<rect x="369" y="340" width="282" height="82" rx="12" fill="#EAF2FF" stroke="#3972C3" stroke-width="1.6"/>
+<text x="510" y="372" text-anchor="middle" font-size="18" font-weight="700" fill="#15304B">08   FileResponse</text>
+<text x="510" y="400" text-anchor="middle" font-size="16" font-weight="400" fill="#3972C3">提交后发送原件</text>
+<rect x="714" y="340" width="282" height="82" rx="12" fill="#F0ECFF" stroke="#7355BA" stroke-width="1.6"/>
+<text x="855" y="372" text-anchor="middle" font-size="18" font-weight="700" fill="#15304B">09   receive · 单独 POST</text>
+<text x="855" y="400" text-anchor="middle" font-size="16" font-weight="400" fill="#7355BA">接收人主动确认</text>
+<rect x="369" y="477" width="282" height="82" rx="12" fill="#EAF2FF" stroke="#3972C3" stroke-width="1.6"/>
+<text x="510" y="509" text-anchor="middle" font-size="18" font-weight="700" fill="#15304B">11   access_log</text>
+<text x="510" y="537" text-anchor="middle" font-size="16" font-weight="400" fill="#3972C3">查看交付历史</text>
+<rect x="714" y="477" width="282" height="82" rx="12" fill="#F0ECFF" stroke="#7355BA" stroke-width="1.6"/>
+<text x="855" y="509" text-anchor="middle" font-size="18" font-weight="700" fill="#15304B">10   再次锁定并复核</text>
+<text x="855" y="537" text-anchor="middle" font-size="16" font-weight="400" fill="#7355BA">首次签收时间与审计</text>
+<path d="M306 107 L366 107" fill="none" stroke="#547089" stroke-width="2.2" marker-end="url(#arr)"/>
+<path d="M651 107 L711 107" fill="none" stroke="#547089" stroke-width="2.2" marker-end="url(#arr)"/>
+<path d="M855 148 L855 200" fill="none" stroke="#547089" stroke-width="2.2" marker-end="url(#arr)"/>
+<path d="M714 244 L654 244" fill="none" stroke="#547089" stroke-width="2.2" marker-end="url(#arr)"/>
+<path d="M369 244 L309 244" fill="none" stroke="#547089" stroke-width="2.2" marker-end="url(#arr)"/>
+<path d="M165 285 L165 337" fill="none" stroke="#547089" stroke-width="2.2" marker-end="url(#arr)"/>
+<path d="M306 381 L366 381" fill="none" stroke="#547089" stroke-width="2.2" marker-end="url(#arr)"/>
+<path d="M651 381 L711 381" fill="none" stroke="#547089" stroke-width="2.2" marker-end="url(#arr)"/>
+<path d="M855 422 L855 474" fill="none" stroke="#547089" stroke-width="2.2" marker-end="url(#arr)"/>
+<path d="M714 518 L654 518" fill="none" stroke="#547089" stroke-width="2.2" marker-end="url(#arr)"/>
+</g></svg>

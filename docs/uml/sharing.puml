@@ -1,0 +1,68 @@
+@startuml
+title 分享创建、原件下载与主动签收
+actor "所有者" as Owner
+actor "访客或接收人" as Visitor
+participant "sharing" as Share
+participant "drive" as Drive
+database "MySQL / Session" as DB
+
+Owner -> Share : 提交共享设置
+Share -> Drive : 检查文件及归属
+Share -> DB : 记录接收账号、文件版本、令牌摘要及规则
+opt 需要签收
+  Share -> DB : 核对指定账号与下载权限，固定文件名和 SHA-256
+end
+Share --> Owner : 一次性显示链接
+Visitor -> Share : GET 固定分享入口
+Share --> Visitor : 返回表单和同源脚本
+Visitor -> Visitor : 读取 URL 片段并清理地址栏
+Visitor -> Share : POST 令牌及 CSRF 凭证
+Share -> DB : 校验摘要并保存持有证明
+Share --> Visitor : 跳转至共享页面
+opt 指定接收账号
+  Visitor -> Share : 登录后返回共享页
+  Share -> DB : 校验当前账号与接收账号
+end
+alt 需要提取密码
+  Visitor -> Share : 提交密码及 CSRF 凭证
+  Share -> DB : 限速、校验并写入会话授权
+else 无提取密码
+  Share -> DB : 将持有证明转换为会话授权
+end
+alt 受控预览
+  Visitor -> Share : 请求预览
+  Share -> DB : 复核会话及当前共享规则
+  opt 交付单
+    Share -> Drive : 打开原件，在事务外核对摘要
+    Share -> DB : 锁定后重查授权及版本
+  end
+  Share -> Drive : 读取并生成受控内容
+  Share -> DB : 写入访问记录
+  Share --> Visitor : 受控预览
+else 原件下载
+  Visitor -> Share : POST 下载及 CSRF 凭证
+  opt 交付单
+    Share -> DB : 预检授权、策略及剩余次数
+    Share -> Drive : 打开原件并保留句柄
+    Share -> Share : 在事务外计算并比对 SHA-256
+  end
+  Share -> DB : 锁定文件、链接和关联交付单，复核版本、授权与限次
+  Share -> Share : 复核内容策略及必要的下载确认
+  alt 交付单
+    Share -> Drive : 复核文件对象和变更标记
+  else 普通分享
+    Share -> Drive : 打开原件
+  end
+  Share -> DB : 计次、访问记录与首次放行时间一并提交
+  Share --> Visitor : 流式附件
+end
+opt 指定账号主动签收
+  Visitor -> Share : POST 确认收到
+  Share -> DB : 锁定文件、分享和交付单，复核授权与放行记录
+  Share -> DB : 首次签收写时间、访问记录及审计
+  Share --> Visitor : 返回详情，显示签收时间
+  Owner -> Share : 查看交付单和访问记录
+end
+Owner -> Share : 撤销链接
+Share -> DB : 提交撤销及审计，保留交付历史
+@enduml

@@ -1,0 +1,43 @@
+@startuml
+title 滥用用例与控制措施
+left to right direction
+actor "公网访客" as Visitor
+actor "登录用户" as Member
+actor "运维账号" as Ops
+rectangle "风险场景" {
+ usecase "反复猜测提取密码" as Guess
+ usecase "继续使用失效链接或超次下载" as Share
+ usecase "读取他人文件或日志" as Cross
+ usecase "重复签到或重复兑换" as Replay
+ usecase "上传异常文件或嵌套归档" as File
+ usecase "利用旧策略公开敏感信息" as Leak
+ usecase "复用其他下载的确认凭证" as Confirm
+ usecase "越权修改规则或复检" as Admin
+}
+rectangle "安全控制" {
+ usecase "独立计数与限速" as Limit
+ usecase "复核链接版本并加锁计次" as Check
+ usecase "按归属和权限筛选对象" as Owner
+ usecase "账户行锁及数据库唯一约束" as Unique
+ usecase "格式和资源限制，隔离异常内容" as Scan
+ usecase "核对策略版本与指定接收人" as Policy
+ usecase "校验会话、文件、版本与时限" as Sign
+ usecase "操作权限检查与审计" as Audit
+}
+Visitor --> Guess
+Visitor --> Share
+Member --> Cross
+Member --> Replay
+Member --> File
+Member --> Leak
+Member --> Confirm
+Ops --> Admin
+Guess <.. Limit : 缓解
+Share <.. Check : 缓解
+Cross <.. Owner : 缓解
+Replay <.. Unique : 缓解
+File <.. Scan : 缓解
+Leak <.. Policy : 缓解
+Confirm <.. Sign : 缓解
+Admin <.. Audit : 缓解
+@enduml

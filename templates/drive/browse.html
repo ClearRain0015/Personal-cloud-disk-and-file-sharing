@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{% if query %}搜索结果{% else %}{{ folder.name }}{% endif %}{% endblock %}
+{% block content %}
+<section class="file-pane">
+  {% if query %}
+    <a class="back" href="{% url 'drive:folder' folder.pk %}">{% include 'icon.html' with name='ArrowLeft' only %}清除搜索</a>
+  {% elif trail|length > 1 %}
+    <nav class="breadcrumbs" aria-label="当前位置">
+      {% for item in trail %}
+        {% if not forloop.last %}<a href="{% url 'drive:folder' item.pk %}">{{ item.name }}</a>{% include 'icon.html' with name='ChevronRight' only %}{% endif %}
+      {% endfor %}
+    </nav>
+  {% endif %}
+  <div class="heading">
+    <h1>{% if query %}搜索结果 <span>“{{ query }}”</span>{% else %}{{ folder.name }}{% endif %}</h1>
+    {% if not query %}
+    <div class="drive-tools">
+      <button class="button primary" data-open="upload">{% include 'icon.html' with name='CloudUpload' only %}上传文件</button>
+      <button class="button" data-open="create">{% include 'icon.html' with name='FolderPlus' only %}新建文件夹</button>
+    </div>
+    {% endif %}
+  </div>
+  <div class="tools">
+    <span class="total">{% if not query %}{{ folder_page.paginator.count }} 个文件夹 <span>·</span> {% endif %}{{ page_obj.paginator.count }} 个文件</span>
+    <details class="menu sorts">
+      <summary>{% include 'icon.html' with name='ArrowDownWideNarrow' only %}{{ sort_label }} {% include 'icon.html' with name='ChevronDown' only %}</summary>
+      <div class="dropdown">
+        {% for key, item in sorts.items %}
+          <a href="{% querystring sort=key page=None directories=None %}" {% if key == sort %}aria-current="true"{% endif %}>{{ item.0 }}{% if key == sort %}{% include 'icon.html' with name='Check' only %}{% endif %}</a>
+        {% endfor %}
+      </div>
+    </details>
+    <div class="views" role="group" aria-label="显示方式">
+      <button class="icon-btn" data-view="list" aria-pressed="true" aria-label="列表视图" title="列表视图">{% include 'icon.html' with name='List' only %}</button>
+      <button class="icon-btn" data-view="grid" aria-pressed="false" aria-label="网格视图" title="网格视图">{% include 'icon.html' with name='LayoutGrid' only %}</button>
+    </div>
+  </div>
+  {% if folder_page.object_list or page_obj.object_list %}
+  <div class="files">
+    <div class="columns"><span>名称</span><span>大小</span><span>创建时间</span><span>操作</span></div>
+    {% for child in folder_page %}
+    <article class="item">
+      <a class="identity" href="{% url 'drive:folder' child.pk %}">
+        <span class="folder-icon" aria-hidden="true"><i></i></span><span class="filename" title="{{ child.name }}">{{ child.name }}</span>
+      </a>
+      <span class="size">—</span><time>{{ child.created_at|date:"Y-m-d H:i" }}</time>
+      <div class="actions">
+        <details class="menu">
+          <summary class="icon-btn" aria-label="管理 {{ child.name }}" title="管理">{% include 'icon.html' with name='Ellipsis' only %}</summary>
+          <div class="dropdown">
+            <form method="post" action="{% url 'drive:delete_folder' child.pk %}" data-confirm="删除空文件夹“{{ child.name }}”？">
+              {% csrf_token %}<button class="danger" type="submit">{% include 'icon.html' with name='Trash2' only %}删除空文件夹</button>
+            </form>
+          </div>
+        </details>
+      </div>
+    </article>
+    {% endfor %}
+    {% for file in page_obj %}
+    <article class="item">
+      <div class="identity">
+        <span class="file-icon" title="{{ file.detected_type }}" aria-hidden="true"></span>
+        <div><button class="filename inspect" title="{{ file.display_name }}" data-folder="{% if query %}{{ file.folder.name }}{% else %}{{ folder.name }}{% endif %}" data-location="{% url 'drive:folder' file.folder_id %}">{{ file.display_name }}</button>
+          {% if query %}<small><a href="{% url 'drive:folder' file.folder_id %}">{{ file.folder.name }}</a></small>{% endif %}
+        </div>
+      </div>
+      <span class="size">{{ file.size_bytes|filesizeformat }}</span><time>{{ file.created_at|date:"Y-m-d H:i" }}</time>
+      <div class="actions">
+        <a class="icon-btn send" href="{% url 'sharing:create' file.pk %}" aria-label="创建分享 · {{ file.display_name }}" title="创建分享">{% include 'icon.html' with name='Share2' only %}</a>
+        <a class="icon-btn download" href="{% url 'drive:download' file.pk %}" aria-label="下载 · {{ file.display_name }}" title="下载">{% include 'icon.html' with name='Download' only %}</a>
+        <details class="menu">
+          <summary class="icon-btn" aria-label="更多 · {{ file.display_name }}" title="更多">{% include 'icon.html' with name='Ellipsis' only %}</summary>
+          <div class="dropdown">
+            <a href="{% url 'drive:rename' file.pk %}">{% include 'icon.html' with name='PenLine' only %}重命名</a>
+            <a href="{% url 'drive:move' file.pk %}">{% include 'icon.html' with name='FolderInput' only %}移动</a>
+            <form method="post" action="{% url 'drive:send_to_trash' file.pk %}">
+              {% csrf_token %}<button class="danger" type="submit">{% include 'icon.html' with name='Trash2' only %}移入回收站</button>
+            </form>
+          </div>
+        </details>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+    <div class="empty-drive">
+      {% if query %}{% include 'icon.html' with name='FileSearch' only %}<h2>没有匹配的文件</h2><a href="{% url 'drive:folder' folder.pk %}">返回文件夹</a>
+      {% else %}
+        <img src="{% static 'orbit.webp' %}" width="224" height="224" alt="">
+        <h2>文件夹还是空的</h2>
+        <p>拖入一个文件，或<button class="plain" data-open="upload">选择文件上传</button></p>
+      {% endif %}
+    </div>
+  {% endif %}
+  {% if folder_page.has_other_pages %}
+    <nav class="pagination" aria-label="文件夹翻页">
+      {% if folder_page.has_previous %}<a href="{% querystring directories=folder_page.previous_page_number %}">上一页文件夹</a>{% endif %}
+      <span>文件夹 {{ folder_page.number }} / {{ folder_page.paginator.num_pages }}</span>
+      {% if folder_page.has_next %}<a href="{% querystring directories=folder_page.next_page_number %}">下一页文件夹</a>{% endif %}
+    </nav>
+  {% endif %}
+  {% include "pagination.html" %}
+</section>
+{% if page_obj.object_list %}
+<dialog id="info" aria-labelledby="info-title">
+  <div class="heading"><h2 id="info-title">文件详情</h2><button type="button" class="icon-btn" data-close aria-label="关闭">{% include 'icon.html' with name='X' only %}</button></div>
+  <dl class="facts">
+    <dt>名称</dt><dd id="info-name"></dd>
+    <dt>类型</dt><dd id="info-type"></dd>
+    <dt>大小</dt><dd id="info-size"></dd>
+    <dt>上传时间</dt><dd id="info-time"></dd>
+    <dt>所在目录</dt><dd><a id="info-folder"></a></dd>
+  </dl>
+  <footer><a class="button" id="info-share">{% include 'icon.html' with name='Share2' only %}创建分享</a><a class="button primary" id="info-download">{% include 'icon.html' with name='Download' only %}下载</a></footer>
+</dialog>
+{% endif %}
+{% if not query %}{% include 'drive/dialogs.html' %}{% endif %}
+{% endblock %}

@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}共享文件{% endblock %}
+{% block content %}
+<section class="panel form-panel">
+{% if not granted %}
+  <h1>输入提取密码</h1>
+  <form method="post" action="{% url 'sharing:unlock' share.pk %}">
+    {% csrf_token %}{{ form.as_p }}
+    <button class="button primary" type="submit">打开共享文件</button>
+  </form>
+{% else %}
+  {% if delivery %}
+    <p class="subtle">来自 {{ share.file.owner.username }} 的交付单</p>
+    <h1 class="file-name">{{ delivery.sent_name }}</h1>
+    {% if delivery.sent_name != share.file.display_name %}<p class="file-name">当前文件名　{{ share.file.display_name }}</p>{% endif %}
+    <p class="subtle">交付时的 SHA-256<code class="digest">{{ delivery.sha256 }}</code></p>
+  {% else %}
+    <h1 class="file-name">{{ share.file.display_name }}</h1>
+  {% endif %}
+  {% if risk.value != 'clean' %}<p class="notice">{{ risk.label }}，下载原件前请核实来源与用途。</p>{% endif %}
+  <p class="subtle">{{ share.file.size_bytes|filesizeformat }}，{{ share.get_permission_display }}</p>
+  <p>有效至 {{ share.expires_at|date:"Y-m-d H:i" }}</p>
+  <div class="drive-tools">
+    {% if can_preview %}<a class="button" href="{% url 'sharing:preview' share.pk %}">预览</a>{% endif %}
+    {% if can_download %}
+      {% if downloads_available %}
+        <form method="post" action="{% url 'sharing:download' share.pk %}">
+          {% csrf_token %}<button class="button primary" type="submit">下载原件</button>
+        </form>
+      {% else %}<p>下载次数已用完。</p>{% endif %}
+    {% endif %}
+  </div>
+  {% if delivery %}
+    {% if delivery.received_at %}
+      <p class="notice">已签收　{{ delivery.received_at|date:"Y-m-d H:i:s" }}</p>
+    {% else %}
+      <form class="receipt" method="post" action="{% url 'sharing:receive' share.pk %}">
+        {% csrf_token %}
+        <p>请在下载完成并核对文件后签收。签收仅表示已收到这份文件。</p>
+        <button class="button" type="submit">确认收到</button>
+      </form>
+    {% endif %}
+  {% endif %}
+{% endif %}
+</section>
+{% endblock %}

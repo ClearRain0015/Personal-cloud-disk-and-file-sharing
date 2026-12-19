@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}回收站{% endblock %}
+{% block content %}
+<h1>回收站</h1>
+<p class="subtle">永久删除后释放存储空间。</p>
+<div class="table-frame"><table>
+  <thead><tr><th scope="col">文件</th><th scope="col">原文件夹</th><th scope="col">大小</th><th scope="col">移入时间</th><th scope="col">操作</th></tr></thead>
+  <tbody>
+  {% for file in page_obj %}
+    <tr>
+      <td class="file-name">{{ file.display_name }}</td>
+      <td>{{ file.trashed_from.name|default:"我的文件" }}</td>
+      <td class="nowrap">{{ file.size_bytes|filesizeformat }}</td>
+      <td class="nowrap">{{ file.trashed_at|date:"Y-m-d H:i" }}</td>
+      <td><div class="file-actions">
+        <form method="post" action="{% url 'drive:restore' file.pk %}">
+          {% csrf_token %}<button class="plain" type="submit">恢复</button>
+        </form>
+        <form method="post" data-confirm="永久删除“{{ file.display_name }}”？此操作无法恢复。" action="{% url 'drive:purge' file.pk %}">
+          {% csrf_token %}<button class="plain danger" type="submit">永久删除</button>
+        </form>
+      </div></td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="5" class="empty">回收站为空。</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% include "pagination.html" %}
+{% endblock %}

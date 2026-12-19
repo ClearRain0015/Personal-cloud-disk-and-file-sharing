@@ -1,0 +1,40 @@
+<section class="panel delivery" aria-label="交付单">
+  <div class="delivery-heading">
+    <h1>交付单</h1>
+    {% if share.revoked_at %}<strong class="danger">已撤销</strong>
+    {% elif not share.file_is_shareable %}<strong class="danger">文件已失效</strong>
+    {% elif share.expires_at <= now %}<strong>已过期</strong>
+    {% else %}
+      <form method="post" data-confirm="撤销后，原链接将无法继续访问。确认撤销分享？" action="{% url 'sharing:revoke' share.pk %}">
+        {% csrf_token %}<input type="hidden" name="return_to" value="delivery">
+        <button class="button danger" type="submit">撤销分享</button>
+      </form>
+    {% endif %}
+  </div>
+  <div class="delivery-grid">
+    <div>
+      <h2 class="file-name">{{ delivery.sent_name }}</h2>
+      <p>接收账号　<strong>{{ share.recipient.username }}</strong></p>
+      <p>有效至 {{ share.expires_at|date:"Y-m-d H:i:s" }}<br>
+        {{ share.get_permission_display }}，已放行 {{ share.download_count }} 次{% if share.max_downloads %}，上限 {{ share.max_downloads }} 次{% endif %}<br>
+        {% if share.password_hash %}已设置提取密码{% else %}无需提取密码{% endif %}</p>
+      <p class="subtle">交付时的 SHA-256<code class="digest">{{ delivery.sha256 }}</code></p>
+      <p class="notice">当前内容检测结果　{{ risk.label }}
+        {% if share.file.safety.sha256 != delivery.sha256 %}<br>文件摘要已变更，交付暂停。{% endif %}
+      </p>
+    </div>
+    <div>
+      <h2>交付进度</h2>
+      <ol class="milestones">
+        <li>已发送 <time>{{ share.created_at|date:"Y-m-d H:i:s" }}</time><small>链接生成时间，需自行转发</small></li>
+        {% if delivery.released_at %}<li>已放行下载 <time>{{ delivery.released_at|date:"Y-m-d H:i:s" }}</time><small>首次放行原件</small></li>{% endif %}
+        {% if delivery.received_at %}<li>已签收 <time>{{ delivery.received_at|date:"Y-m-d H:i:s" }}</time><small>{{ share.recipient.username }} 确认收到</small></li>{% endif %}
+        {% if share.revoked_at %}<li>已撤销 <time>{{ share.revoked_at|date:"Y-m-d H:i:s" }}</time></li>
+        {% elif not share.file_is_shareable %}<li>原链接已失效</li>
+        {% elif share.expires_at <= now %}<li>已过期 <time>{{ share.expires_at|date:"Y-m-d H:i:s" }}</time></li>
+        {% elif not delivery.received_at %}<li class="waiting">{% if delivery.released_at %}等待接收人签收{% else %}等待接收人下载{% endif %}</li>{% endif %}
+      </ol>
+      <p class="subtle">放行只记录服务器允许下载的时间。签收由接收人主动确认，不代表已阅读。</p>
+    </div>
+  </div>
+</section>

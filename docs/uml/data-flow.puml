@@ -1,0 +1,37 @@
+@startuml
+title 数据流图与信任边界
+left to right direction
+rectangle "浏览器\n所有者、访客、审计员" as Browser
+rectangle "公网入口" {
+ rectangle "Nginx" as Proxy
+}
+rectangle "应用运行环境" {
+ rectangle "uWSGI 与 Django\n认证、授权、分享与兑换" as App
+ rectangle "scan_content\n文件检查与复核" as Worker
+}
+rectangle "数据区" {
+ database "MySQL\n用户、会话、分享、配额\n积分流水、检测状态与审计" as DB
+ folder "私有存储\n暂存区与原件" as Files
+}
+rectangle "本机检测进程" {
+ rectangle "ClamAV" as AV
+ rectangle "Tesseract" as OCR
+}
+rectangle "运维人员" as Ops
+rectangle "发布任务" as Deploy
+cloud "GitHub" as Git
+folder "静态资源" as Static
+Browser --> Proxy : B1 登录、文件、令牌与请求编号
+Proxy --> Browser : B6 页面、JSON、预览与附件
+Proxy <--> App : B2 本机套接字
+Proxy --> Static : 公开资源
+App <--> DB : B3 授权、事务与审计
+App <--> Files : B4 暂存和授权读取
+Worker <--> DB : B3 规则、状态与复核记录
+Worker --> Files : B4 只读
+Worker <--> AV : B7 文件流与检测结果
+Worker <--> OCR : B7 图像与提取文本
+Ops --> Deploy : B5 受限配置和发布
+Deploy --> App : B5 版本切换
+Deploy <--> Git : B8 拉取分支与核对版本
+@enduml
