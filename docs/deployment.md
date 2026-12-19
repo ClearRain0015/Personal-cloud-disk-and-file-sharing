@@ -2,6 +2,14 @@
 
 示例以 Ubuntu 24.04、Python 3.12、MySQL 8.4 LTS 和独立域名 drive.example.com 为基线。将域名替换为实际 DNS 名称。防火墙对外开放 80/443，SSH 仅向运维来源开放，MySQL 只监听本机地址。
 
+## 切换到 main 整合版
+
+课堂机的自动更新任务仍跟踪 `develop-modular`。合并到 `main` 不会自动切换线上代码。部署整合版时应同步调整发布任务跟踪的分支，并在独立环境按下文验证。
+
+1. 备份数据库与私有目录。原 MySQL 环境执行 `migrate`，核对 `showmigrations sharing` 中 `0004_share_request_id` 已应用。原 SQLite 环境请先读[数据差异](技术文档.md)。
+2. 确定是否对外开放注册。整合版默认 `DRIVE_PUBLIC_REGISTRATION=1`，设为 `0` 可关闭注册。按下文执行 `collectstatic` 并重启应用，确保入口脚本与路由同步更新。
+3. 参照 [Nginx 模板](../deploy/nginx/cloud-drive.conf)在 `http` 上下文更新 `map` 和日志格式，检查 HTTP 与 HTTPS 站点的访问日志均隐藏 `/s/` 下的令牌。执行 `nginx -t` 后重新加载配置。旧路径会把令牌发给反向代理，外层代理及错误日志也要单独检查。新建分享统一使用带 `#` 的链接。
+
 ## 运行环境升级要求
 
 2026-12-16 复查发现，课堂机上次验收使用的 Python 3.10 无法安装 [Pillow 13.0.0](https://pypi.org/project/pillow/13.0.0/)。依赖清单为旧环境保留 12.3.0，该版本仍有[公开安全公告](https://pypi.org/pypi/pillow/12.3.0/json)。旧环境执行 Git 更新无法消除这项风险。新部署采用 Python 3.12，课堂机在下次对公网开放前应先升级运行环境。

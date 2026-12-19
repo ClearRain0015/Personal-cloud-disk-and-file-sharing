@@ -2,7 +2,7 @@
 
 **从一份课程报告出发。** 组员把 `报告.pdf` 交给助教，只允许助教下载一次。组员随后改了文件名，助教在手机上打开链接，下载并签收。第二天组员撤销链接。系统要回答四个问题：谁有权下载，拿到的内容是否与提交时一致，最后一次下载由谁使用，撤销后还能查到什么？
 
-**阅读基线**　`develop-modular` · `716a1f1` · Django 5.2 / MySQL 8。本文按仓库实现与部署模板说明。线上运行状态另见[部署手册](../deployment.md)与[测试报告](../test-report.md)。
+**阅读基线**　`main` 整合版 · Django 5.2 / MySQL 8。本文按仓库实现与部署模板说明。线上运行状态另见[部署手册](../deployment.md)与[测试报告](../test-report.md)。
 
 | 可用时间 | 建议路线 |
 | --- | --- |
@@ -93,7 +93,7 @@ STRIDE 把威胁分成六类。先定位资产与边界，再写出可能发生�
 | D 拒绝服务 · T09、17、20 | 文件和解析任务能否耗尽资源，故障后能否恢复 | 上传、展开和执行时间限制，配额，备份与恢复演练 | [S20](../test-cases.md#s20) · [S23](../test-cases.md#s23) |
 | E 权限提升 · T10–12、16、19 | 他人目录、过期链接或待检文件能否被读到 | 所有者过滤、重验授权、预览隔离、策略版本、复检权限 | [S11](../test-cases.md#s11) · [S19](../test-cases.md#s19) |
 
-**跟一条证据链。** T22 提出“把下载当作已签收”的风险。[SR21](../srs.md)要求指定接收人主动签收。[Delivery](../../sharing/models.py#L67)保存两个时间，[receive](../../sharing/services.py#L180)先检查放行记录，再写签收时间。[S27](../test-cases.md#s27)描述并发场景，[E118](../test-evidence.md#e118)链接到测试方法。看到编号时，FR 表示功能需求，SR 表示安全需求，F / S 表示测试场景，E 表示具体自动化方法。
+**跟一条证据链。** T22 提出“把下载当作已签收”的风险。[SR21](../srs.md)要求指定接收人主动签收。[Delivery](../../sharing/models.py#L69)保存两个时间，[receive](../../sharing/services.py#L185)先检查放行记录，再写签收时间。[S27](../test-cases.md#s27)描述并发场景，[E118](../test-evidence.md#e118)链接到测试方法。看到编号时，FR 表示功能需求，SR 表示安全需求，F / S 表示测试场景，E 表示具体自动化方法。
 
 <a id="entry"></a>
 
@@ -121,7 +121,7 @@ GET /drive/
   → 浏览器收到 HTML，加载 CSS、主题与交互脚本
 ~~~
 
-[路由表](../../config/urls.py)决定目标，[中间件列表](../../config/settings/base.py)决定通用处理。请求进入时 Session 中间件挂上会话，认证中间件提供 `request.user`。路由解析后，CSRF 中间件在视图执行前检查需要保护的请求。视图装饰器继续检查登录和方法。响应沿中间件链返回，[ContentPolicyMiddleware](../../config/middleware.py#L4)添加 CSP 和私有路由的禁止缓存头。
+[路由表](../../config/urls.py)决定目标，[中间件列表](../../config/settings/base.py)决定通用处理。请求进入时 Session 中间件挂上会话，认证中间件提供 `request.user`。路由解析后，CSRF 中间件在视图执行前检查需要保护的请求。视图装饰器继续检查登录和方法。响应沿中间件链返回，[ContentPolicyMiddleware](../../config/middleware.py#L7)添加 CSP 和私有路由的禁止缓存头。
 
 | URL 前缀 | 从哪里开始读 | 继续跟到哪里 |
 | --- | --- | --- |
@@ -196,8 +196,8 @@ GET /drive/
 
 ### 4.1 登录成功前后
 
-1. [RegisterView](../../accounts/views.py#L20)使用继承 `UserCreationForm` 的注册表单。有效时父类保存用户，项目写审计，跳转登录。用户首次使用网盘时才由 [ensure_space](../../drive/services.py#L24)初始化根目录与配额。并发首次进入时，先锁用户行再查一遍，避免各自建根。
-2. [AccountLoginView.post](../../accounts/views.py#L34)规范化用户名用于限速。调用 [consume_attempts](../../accounts/services.py#L18)，按 900 秒固定时间窗记录 IP 和用户名维度，每窗分别允许 40、10 次尝试。统计发生在认证之前。提取密码复用同一机制，按 IP 和“链接加 IP”分别为 40、8 次。
+1. [RegisterView](../../accounts/views.py#L23)使用继承 `UserCreationForm` 的注册表单。有效时父类保存用户，项目写审计，跳转登录。用户首次使用网盘时才由 [ensure_space](../../drive/services.py#L24)初始化根目录与配额。并发首次进入时，先锁用户行再查一遍，避免各自建根。
+2. [AccountLoginView.post](../../accounts/views.py#L60)规范化用户名用于限速。调用 [consume_attempts](../../accounts/services.py#L18)，按 900 秒固定时间窗记录 IP 和用户名维度，每窗分别允许 40、10 次尝试。统计发生在认证之前。提取密码复用同一机制，按 IP 和“链接加 IP”分别为 40、8 次。
 3. `AttemptBucket` 使用带密钥的摘要标识对象。超限返回 429，首次超限另记审计。允许时交给 Django `LoginView`，成功建立登录会话，失败写拒绝记录。登录身份由后续请求的 `request.user` 取得。
 4. `ProfileView.get_object` 取当前用户，资料字段由 [ProfileForm](../../accounts/forms.py#L17)选择。密码修改交给 `PasswordChangeView`，退出用 POST，视图先留住操作者再调用父类退出并记录。
 
@@ -262,9 +262,9 @@ GET /drive/
 
 | 顺序 | 调用 | 这一步解决什么问题 |
 | --- | --- | --- |
-| 1 | `POST /drive/folder/<uuid>/upload/` → [upload](../../drive/views.py#L56) | 解析 multipart 表单。[UploadSizeLimit](../../drive/upload_handlers.py#L5)按分块字节限制文件，`UploadForm` 读取文件和 EXE 确认框 |
+| 1 | `POST /drive/folder/<uuid>/upload/` → [upload](../../drive/views.py#L61) | 解析 multipart 表单。[UploadSizeLimit](../../drive/upload_handlers.py#L5)按分块字节限制文件，`UploadForm` 读取文件和 EXE 确认框 |
 | 2 | [upload_file](../../drive/services.py#L103) → `owned_folder → file_name → expected_type` | 检查目标归属、规范化名称，按后缀选择校验器 |
-| 3 | [stage_upload](../../drive/storage.py#L33) → [validate_content](../../drive/validators.py#L41) | 暂存时重新累计字节。拒绝空文件，验证图片解码、文本编码、PDF 或归档特征等 |
+| 3 | [stage_upload](../../drive/storage.py#L33) → [validate_content](../../drive/validators.py#L42) | 暂存时重新累计字节。拒绝空文件，验证图片解码、文本编码、PDF 或归档特征等 |
 | 4 | [prepare](../../content_safety/services.py#L20) | 检查名称与 EXE 上传确认、计算 SHA-256、比对禁用指纹，准备检测记录 |
 | 5 | `atomic(durable=True) → _lock_space → owned_folder` | 取得用量行锁后再算剩余空间，复查目录和重名。两次并发上传无法同时花掉同一份可用空间 |
 | 6 | [publish](../../drive/storage.py#L52) → `StoredFile.save → Scan.save → space.save → record` | 暂存与正式目录在同一文件系统，使用 `os.replace` 移动原件。写入元数据、检测、用量与审计，成功后重定向回目录 |
@@ -373,20 +373,22 @@ systemd → python manage.py scan_content --limit 50
 
 ### 7.1 发送者创建链接
 
-[create](../../sharing/views.py#L59)先查询本人的文件，[ShareForm](../../sharing/forms.py#L7)把接收用户名解析为有效的其他账号。默认有效期 24 小时，可设 1–720 小时。交付单要求指定接收人且允许下载。仅查看链接只适用于可预览格式，不能设置原件下载次数。
+旧版地址由 [legacy.py](../../config/legacy.py) 转交现有视图。旧分享字段先经 `ClassicShareForm` 转换，随后与新版入口共用下述校验和事务。自建前端可查阅[接口对照](../backend-interfaces.md#legacy)。
 
-[create_link](../../sharing/services.py#L45)在事务中锁文件，重查访问策略，生成随机令牌。`ShareLink` 保存令牌摘要、可选密码哈希、接收人和当时的文件分享版本。勾选交付单时，`Delivery` 再保存文件名与扫描摘要。页面一次性组成 `/share/open/#令牌`。创建时间表示链接已生成，系统没有对外邮件送达凭证。
+[create](../../sharing/views.py#L57)先查询本人的文件，[ShareForm](../../sharing/forms.py#L9)把接收用户名解析为有效的其他账号。默认有效期 24 小时，可设 1–720 小时。交付单要求指定接收人且允许下载。仅查看链接只适用于可预览格式，不能设置原件下载次数。
+
+[create_link](../../sharing/services.py#L45)在事务中锁文件。若该文件已有相同 `request_id`，直接返回已有分享并跳转分享记录。新请求重查访问策略，生成随机令牌。`ShareLink` 保存令牌摘要、可选密码哈希、接收人和当时的文件分享版本。勾选交付单时，`Delivery` 再保存文件名与扫描摘要。页面一次性组成 `/share/open/#令牌`。创建时间表示链接已生成，系统没有对外邮件送达凭证。
 
 ### 7.2 接收者打开链接
 
 1. 浏览器 GET `/share/open/`。井号后的片段留在浏览器。[share.js](../../static/share.js)读取令牌，清掉地址栏片段，再随 CSRF 表单 POST。仅复制清理后的地址无法在新会话中取得持有证明。
-2. [enter](../../sharing/services.py#L121)检查令牌格式、摘要、当前文件、分享与策略。已登录的错误账号在接收人检查处被拒。匿名访客访问指定账号详情时会转登录。
-3. [_remember](../../sharing/services.py#L93)在 Session 里按分享 ID 保存持有证明、`granted` 和期限。最多 20 条，有效期取 30 分钟与链接剩余时间中较短者。设置了密码的链接需经 `unlock` 检查密码后再取得授权。
-4. [session_link](../../sharing/services.py#L144)在后续访问中重新校验会话、账号和当前链接。[active_at](../../sharing/models.py#L24)要求文件可用、版本相同、未撤销且尚未到期。详情页上的按钮只代表生成页面那一刻的结果。
+2. [enter](../../sharing/services.py#L126)检查令牌格式、摘要、当前文件、分享与策略。已登录的错误账号在接收人检查处被拒。匿名访客访问指定账号详情时会转登录。
+3. [_remember](../../sharing/services.py#L98)在 Session 里按分享 ID 保存持有证明、`granted` 和期限。最多 20 条，有效期取 30 分钟与链接剩余时间中较短者。设置了密码的链接需经 `unlock` 检查密码后再取得授权。
+4. [session_link](../../sharing/services.py#L149)在后续访问中重新校验会话、账号和当前链接。[active_at](../../sharing/models.py#L24)要求文件可用、版本相同、未撤销且尚未到期。详情页上的按钮只代表生成页面那一刻的结果。
 
 ### 7.3 最后一次下载，两个请求同时到达
 
-`POST /share/access/<share_id>/download/` 经 [download](../../sharing/views.py#L202)进入 [open_shared_file](../../sharing/services.py#L224)。用下面这张表对照代码中的两个 `lock` 参数。
+`POST /share/access/<share_id>/download/` 经 [download](../../sharing/views.py#L227)进入 [open_shared_file](../../sharing/services.py#L229)。用下面这张表对照代码中的两个 `lock` 参数。
 
 | 时刻 | 请求 A | 请求 B |
 | --- | --- | --- |
@@ -398,7 +400,7 @@ systemd → python manage.py scan_content --limit 50
 
 这里假设 A 先提交，两者次序可互换。若发送者在摘要计算期间先撤销，第二次授权会失败。若摘要读取后原件发生替换或变更，[same_revision](../../drive/storage.py#L66)比较路径对象、句柄及变更标记。应用按原件发布后不原地改写的方式管理存储。每次交付读取仍需通读原件，优化缩短的是持锁范围。
 
-**普通分享与预览。** 普通分享无需交付单摘要预读，在事务里完成授权并打开原件。预览使用 [preview](../../sharing/views.py#L170)，文本显示前 16,384 字符，图片缩放到 1400 × 1400 以内并转为 PNG。预览写访问记录，不消耗下载次数，也不会产生首次放行时间。交付单预览同样检查摘要。
+**普通分享与预览。** 普通分享无需交付单摘要预读，在事务里完成授权并打开原件。预览使用 [preview](../../sharing/views.py#L202)，文本显示前 16,384 字符，图片缩放到 1400 × 1400 以内并转为 PNG。预览写访问记录，不消耗下载次数，也不会产生首次放行时间。交付单预览同样检查摘要。
 
 ### 7.4 什么时候能显示“已签收”
 
@@ -409,7 +411,7 @@ systemd → python manage.py scan_content --limit 50
 | 已签收 | `Delivery.received_at` | 指定账号在放行后主动确认收到，无法凭此判断是否阅读 |
 | 已撤销 | `ShareLink.revoked_at` | 后续访问被阻止，历史保留，已发出的字节无法收回 |
 
-[receive](../../sharing/services.py#L180)是独立的 POST 事务。先锁定并复核授权、文件版本与已记录摘要，再检查 `released_at`。尚未下载返回 409。已用完下载次数仍可签收，因为这里没有再次申请下载。首次签收写时间、访问日志和审计，重复提交沿用首次结果。撤销也按相同顺序加锁。发送者通过 [access_log](../../sharing/views.py#L90)查看交付历史。
+[receive](../../sharing/services.py#L185)是独立的 POST 事务。先锁定并复核授权、文件版本与已记录摘要，再检查 `released_at`。尚未下载返回 409。已用完下载次数仍可签收，因为这里没有再次申请下载。首次签收写时间、访问日志和审计，重复提交沿用首次结果。撤销也按相同顺序加锁。发送者通过 [access_log](../../sharing/views.py#L122)查看交付历史。
 
 **亲自验证**　读 [E139–E142](../test-evidence.md#e139)，依次观察摘要计算中撤销、两个下载争一次额度、原件变更、审计失败回滚。完整交互见[分享时序图](../uml/sharing.svg)。
 
@@ -480,9 +482,11 @@ systemd → python manage.py scan_content --limit 50
 | 400 或 415 | 表单错误、查询 UUID 转换、兑换 JSON 和媒体类型。路径中的非法 UUID 也可能直接无法匹配路由而得到 404 |
 | 403 或 404 | CSRF、错误接收账号、下载次数用尽、[业务异常](../../core/exceptions.py)、失效链接。本人之外的文件与不存在的文件可给出相同 404 |
 | 405 / 409 / 429 | HTTP 方法错误 / 当前业务状态冲突 / 访问频率超限 |
-| 收到 HTML 确认页 | [share_page](../../sharing/views.py#L32)或个人下载视图捕获 `ConfirmationRequired`，检查提交的确认凭据 |
+| 收到 HTML 确认页 | [share_page](../../sharing/views.py#L30)或个人下载视图捕获 `ConfirmationRequired`，检查提交的确认凭据 |
 
-**两份日志的用途。** [ShareAccessLog](../../sharing/models.py#L86)按分享记录打开、解锁、预览、下载和签收。[AuditLog](../../audit/models.py)覆盖账户、文件、积分和运营事件。[log_access](../../sharing/services.py#L169)把访问与审计放在同一事务中。普通资源拒绝由[页面中间件](../../audit/middleware.py)或 JSON 入口各自处理一次。分享拒绝另由 `share_page` 根据能否定位链接决定写哪些记录。
+[全部分享动态](../../sharing/views.py)按文件所有者筛选所有链接的访问事件。分享记录页的 `last_download` 只取成功下载事件的最大时间。接收方是否签收另查 `Delivery.received_at`。
+
+**两份日志的用途。** [ShareAccessLog](../../sharing/models.py#L88)按分享记录打开、解锁、预览、下载和签收。[AuditLog](../../audit/models.py)覆盖账户、文件、积分和运营事件。[log_access](../../sharing/services.py#L174)把访问与审计放在同一事务中。普通资源拒绝由[页面中间件](../../audit/middleware.py)或 JSON 入口各自处理一次。分享拒绝另由 `share_page` 根据能否定位链接决定写哪些记录。
 
 `/audit/me/` 只查本人，`/audit/` 需要 `audit.view_auditlog`。`/ops/` 使用 [OperationsSite](../../config/operations.py)。账号管理限超级用户，后台审计只读，规则编辑和复检分别检查相应权限。规则表单见 [RuleAdmin](../../content_safety/operations.py#L30)。
 

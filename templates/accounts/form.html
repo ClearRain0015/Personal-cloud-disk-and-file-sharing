@@ -13,7 +13,7 @@
     {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
     <button class="button primary" type="submit">{{ action }} {% include 'icon.html' with name='ArrowRight' only %}</button>
   </form>
-  {% if login_page %}<p class="switch">还没有账号？<a href="{% url 'accounts:register' %}">创建账号</a></p>{% endif %}
+  {% if login_page and request.registration_open %}<p class="switch">还没有账号？<a href="{% url 'accounts:register' %}">创建账号</a></p>{% endif %}
   {% if registration %}<p class="switch">已有账号？<a href="{% url 'accounts:login' %}">登录</a></p>{% endif %}
 </section>
 {% endblock %}

@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}页面不可用{% endblock %}
+{% block content %}
+<section class="panel form-panel">
+  <h1>找不到此页面</h1>
+  <p>文件可能已移动、删除，或当前账号没有访问权限。</p>
+  <a class="button primary" href="{% url 'home' %}">返回网盘</a>
+</section>
+{% endblock %}

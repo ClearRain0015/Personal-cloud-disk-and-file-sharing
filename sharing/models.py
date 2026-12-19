@@ -30,6 +30,7 @@ class ShareLink(models.Model):
         related_name="received_share_links",
     )
     token_hash = models.CharField(max_length=64, unique=True)
+    request_id = models.UUIDField(null=True, editable=False)
     password_hash = models.CharField(max_length=128, blank=True)
     permission = models.CharField(max_length=8, choices=SharePermission.choices)
     expires_at = models.DateTimeField()
@@ -41,6 +42,7 @@ class ShareLink(models.Model):
     class Meta:
         indexes = [models.Index(fields=["file", "created_at"], name="share_file_created_idx")]
         constraints = [
+            models.UniqueConstraint(fields=["file", "request_id"], name="share_once_per_file_request"),
             models.CheckConstraint(
                 condition=Q(permission=SharePermission.DOWNLOAD)
                 | Q(permission=SharePermission.VIEW, max_downloads__isnull=True, download_count=0),

@@ -147,6 +147,7 @@ if (filePane) {
       one('#info-time').textContent = one('time', item).textContent;
       one('#info-folder').href = file.dataset.location;
       one('#info-folder').textContent = file.dataset.folder;
+      one('#info-detail').href = file.dataset.detail;
       one('#info-share').href = one('.send', item).href;
       one('#info-download').href = one('.download', item).href;
       info.showModal();
@@ -249,4 +250,13 @@ if (options) {
     update();
   });
   update();
+}
+
+for (const image of all('[data-preview-image]')) {
+  function showPreviewError() {
+    image.hidden = true;
+    image.parentElement.querySelector('[data-preview-error]').hidden = false;
+  }
+  image.addEventListener('error', showPreviewError);
+  if (image.complete && image.naturalWidth === 0) showPreviewError();
 }

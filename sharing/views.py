@@ -1,19 +1,17 @@
 from functools import wraps
-from io import BytesIO, TextIOWrapper
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
-from django.http import HttpResponse
+from django.db.models import Max, Q
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils.timezone import now
 from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
-from PIL import Image
 
 from accounts.services import AttemptDecision, consume_attempts
 from core.exceptions import ResourceUnavailable
@@ -21,12 +19,12 @@ from audit.models import Event, Result
 from audit.services import client_ip, record
 from content_safety.models import State
 from content_safety.services import ConfirmationRequired, state_for
-from drive import services as drive
-from drive.validators import IMAGE_FORMATS, PREVIEW_TYPES
+from drive import previews, services as drive
+from drive.validators import PREVIEW_TYPES
 
 from . import services
-from .forms import ShareForm, UnlockForm
-from .models import ShareAction, ShareLink, SharePermission
+from .forms import ClassicShareForm, ShareForm, UnlockForm
+from .models import ShareAccessLog, ShareAction, ShareLink, SharePermission
 
 
 def share_page(action=ShareAction.OPEN):
@@ -56,16 +54,36 @@ def share_page(action=ShareAction.OPEN):
 @never_cache
 @sensitive_post_parameters()
 @require_http_methods(["GET", "POST"])
-def create(request, file_id):
+def create(request, file_id, *, classic=False):
     stored = drive.owned_file(request.user, file_id)
-    form = ShareForm(request.POST if request.method == "POST" else None, owner=request.user)
+    data = request.POST if request.method == "POST" else None
+    if classic:
+        original = ClassicShareForm(data)
+        if not original.is_valid():
+            return render(request, "drive/form.html", {
+                "title": "创建分享", "form": original, "action": "生成链接", "back": stored.folder_id,
+            }, status=400)
+        data = original.share_data()
+    form = ShareForm(data, owner=request.user)
     if request.method == "POST" and form.is_valid():
         try:
             share, token = services.create_link(request, file_id, **form.cleaned_data)
+            if token is None:
+                messages.info(request, "该请求已创建过分享，请查看分享记录。")
+                return redirect("sharing:history")
             address = request.build_absolute_uri(reverse("sharing:enter")) + "#" + token
-            return render(request, "sharing/created.html", {"share": share, "address": address})
+            return render(request, "sharing/created.html", {
+                "share": share, "address": address, "link": share, "url": address,
+            }, status=201 if classic else 200)
         except ValidationError as exc:
             form.add_error("permission", exc)
+    if classic:
+        for errors in form.errors.values():
+            for error in errors:
+                original.add_error(None, error)
+        return render(request, "drive/form.html", {
+            "title": "创建分享", "form": original, "action": "生成链接", "back": stored.folder_id,
+        }, status=400)
     return render(request, "sharing/create.html", {
         "form": form, "file": stored, "risk": State(state_for(stored)),
     })
@@ -77,10 +95,24 @@ def create(request, file_id):
 def history(request):
     shares = ShareLink.objects.filter(file__owner=request.user).select_related(
         "file", "recipient", "delivery",
-    )
+    ).annotate(last_download=Max("accesses__created_at", filter=Q(
+        accesses__action=ShareAction.DOWNLOAD, accesses__result=Result.SUCCESS,
+    )))
     paginator = Paginator(shares.order_by("-created_at", "-pk"), 25)
     return render(request, "sharing/history.html", {
         "page_obj": paginator.get_page(request.GET.get("page")), "now": now(),
+    })
+
+
+@login_required
+@never_cache
+@require_GET
+def activity(request):
+    entries = ShareAccessLog.objects.filter(share__file__owner=request.user).select_related(
+        "user", "share__file",
+    )
+    return render(request, "sharing/access_log.html", {
+        "page_obj": Paginator(entries, 25).get_page(request.GET.get("page")),
     })
 
 
@@ -170,17 +202,10 @@ def unlock(request, share_id):
 def preview(request, share_id):
     stored, handle = services.open_shared_file(request, share_id, ShareAction.PREVIEW)
     if stored.detected_type == "text/plain":
-        with TextIOWrapper(handle, encoding="utf-8") as source:
-            text = source.read(16_385)
         return render(request, "sharing/text_preview.html", {
-            "name": stored.display_name, "text": text[:16_384], "truncated": len(text) > 16_384,
+            "name": stored.display_name, **previews.read_text(handle),
         })
-
-    with handle, Image.open(handle, formats=[IMAGE_FORMATS[stored.detected_type]]) as image:
-        output = BytesIO()
-        image.thumbnail((1400, 1400))
-        image.convert("RGBA").save(output, "PNG")
-    return HttpResponse(output.getvalue(), content_type="image/png")
+    return previews.image_response(handle, stored.detected_type)
 
 
 @share_page(ShareAction.RECEIVE)

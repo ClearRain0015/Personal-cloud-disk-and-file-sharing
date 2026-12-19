@@ -114,7 +114,7 @@ print(add(9))
 
 ### 1.3 两个装饰器谁先执行
 
-原例见 [drive.views.browse](../drive/views.py#L22)。
+原例见 [drive.views.browse](../drive/views.py#L27)。
 
 ```python
 @login_required
@@ -163,7 +163,7 @@ def check_in(request):
 | 每次请求时 | `check_in(request)` | 包装层检查请求，满足条件才调用原视图 |
 | 业务执行后 | `JsonResponse(...)` | 返回浏览器可读取的 JSON 响应 |
 
-记成 `check_in = endpoint("POST")(check_in)`。第一对括号传配置，第二对传函数。`@endpoint()` 采用 GET 且默认要求登录，`@endpoint(public=True)` 用于查询当前登录状态。项目的 [share_page](../sharing/views.py#L32)也使用这套结构，闭包里多记了一个当前操作 `action`，用来区分预览、解锁、下载或签收。
+记成 `check_in = endpoint("POST")(check_in)`。第一对括号传配置，第二对传函数。`@endpoint()` 采用 GET 且默认要求登录，`@endpoint(public=True)` 用于查询当前登录状态。项目的 [share_page](../sharing/views.py#L30)也使用这套结构，闭包里多记了一个当前操作 `action`，用来区分预览、解锁、下载或签收。
 
 ### 1.5 项目中的装饰器速查
 
@@ -178,7 +178,7 @@ def check_in(request):
 | `@property` | 读取属性时执行方法 | `link.file_is_shareable` 不写括号 |
 | `@contextmanager` | 将含一次 `yield` 的生成器包装成可用于 `with` 的对象 | 暂存文件的生命周期 |
 | `@lru_cache(maxsize=4)` | 按参数缓存最近几组计算结果 | [compile_policy](../content_safety/policy.py#L81)缓存本进程编译的规则 |
-| `@method_decorator(..., name="dispatch")` | 把函数装饰器应用到类视图的指定方法 | [注册视图](../accounts/views.py#L20) |
+| `@method_decorator(..., name="dispatch")` | 把函数装饰器应用到类视图的指定方法 | [注册视图](../accounts/views.py#L23) |
 | `@action(..., permissions=["change"])` | 声明后台批量操作及其权限 | [重新检测](../config/operations.py#L76) |
 | `@override_settings(...)` | 测试期间临时替换配置 | 退出测试作用域后恢复 |
 
@@ -200,7 +200,7 @@ print(fake_share("组员", "报告.pdf", "附录.txt", **data))
 - 定义时 `*files` 收集额外位置参数，得到元组。`**options` 收集剩余关键字参数，得到字典。
 - 调用时 `*序列` 逐个传位置参数，`**字典` 按键名传关键字参数。已经匹配 `permission` 的值不会再放入 `options`。
 - 单独的 `*` 不接收数据。[owned_file](../drive/services.py#L68)的签名是 `owned_file(owner, file_id, *, lock=False, status=FileStatus.READY)`。要写 `owned_file(user, fid, lock=True)`，第三个位置直接传 `True` 会引发 `TypeError`。
-- 实际分享一次只针对一个文件。[create](../sharing/views.py#L59)调用 `services.create_link(request, file_id, **form.cleaned_data)`。把该字典的键和 [create_link](../sharing/services.py#L45)中星号后的形参一一对齐，就知道数据从哪里来。
+- 实际分享一次只针对一个文件。[create](../sharing/views.py#L57)调用 `services.create_link(request, file_id, **form.cleaned_data)`。把该字典的键和 [create_link](../sharing/services.py#L45)中星号后的形参一一对齐，就知道数据从哪里来。
 
 ### 2.2 解包、条件表达式和字典合并
 
@@ -279,7 +279,7 @@ def move(request, file_id):
 
 ### 4.1 为什么不直接把 request.POST 传给服务
 
-看 [drive.views.upload](../drive/views.py#L56) 的核心部分。
+看 [drive.views.upload](../drive/views.py#L61) 的核心部分。
 
 ```python
 form = UploadForm(request.POST, request.FILES)
@@ -304,7 +304,7 @@ if form.is_valid():
 
 ### 4.2 三个看起来像自动执行的函数
 
-打开 [ShareForm](../sharing/forms.py#L7)，对照下面的调用顺序。
+打开 [ShareForm](../sharing/forms.py#L9)，对照下面的调用顺序。
 
 1. `__init__(..., owner=None, ...)` 是 Python 构造过程的一部分。`super().__init__` 初始化父类表单，`self.owner` 保存当前操作者。
 2. `clean_recipient` 由 Django 按 `clean_字段名` 的约定找到。字段先得到用户名字符串，该方法把它换成活动用户对象或 `None`。所以服务端可以直接读 `recipient.pk`。
@@ -488,7 +488,7 @@ def _credit_daily(request, today):
 - **唯一约束**回答“表里能不能出现两条同日流水”。[Entry.Meta](../points/models.py#L12)限制账户与签到日、账户与请求 UUID 的组合。
 - **幂等**回答“客户端没收到第一次响应，重发怎么办”。命中旧流水时返回相同流水和 `False`，没有重复加分或扩容。
 
-`atomic(durable=True)` 在这里用来要求该块处于最外层事务边界，避免离开代码块后外面还有普通事务尚未提交。它并不管理文件系统或网络传输。见 [upload_file](../drive/services.py#L103)的补偿清理和 [open_shared_file](../sharing/services.py#L224)的事务外摘要计算。
+`atomic(durable=True)` 在这里用来要求该块处于最外层事务边界，避免离开代码块后外面还有普通事务尚未提交。它并不管理文件系统或网络传输。见 [upload_file](../drive/services.py#L103)的补偿清理和 [open_shared_file](../sharing/services.py#L229)的事务外摘要计算。
 
 **阅读陷阱。** 在 `atomic` 内捕获异常再正常返回，事务管理器可能看到的是正常退出。需要依靠回滚的代码通常在目标事务块外捕获异常。数据库错误还可能使当前事务无法继续查询。项目中的 `return existing, False` 则是特意安排的正常路径。
 
@@ -589,7 +589,7 @@ class AccountLoginView(LoginView):
 3. `AccountLoginView.post` 先运行项目限流，允许时再用 `super().post(...)` 继续父类流程。父类验证表单后调用 `self.form_valid` 或 `self.form_invalid`，因此会回到本项目覆盖的方法。
 4. `response = super().form_valid(form)` 保留 Django 的登录处理和响应，项目再记审计，最后返回该响应。
 
-**Mixin 怎么读？** [ProfileView](../accounts/views.py#L84)继承 `LoginRequiredMixin, UpdateView`。登录检查排在更新视图前面。`get_object` 返回当前用户，父类用它构建编辑表单。`super()` 根据方法解析顺序继续查找，并不固定指某个指定类。可在已配置的 Django shell 查看 `ProfileView.__mro__`。
+**Mixin 怎么读？** [ProfileView](../accounts/views.py#L110)继承 `LoginRequiredMixin, UpdateView`。登录检查排在更新视图前面。`get_object` 返回当前用户，父类用它构建编辑表单。`super()` 根据方法解析顺序继续查找，并不固定指某个指定类。可在已配置的 Django shell 查看 `ProfileView.__mro__`。
 
 | 类 | 框架负责 | 项目改了什么 |
 | --- | --- | --- |
@@ -702,7 +702,7 @@ print(qs.query)
 <summary>展开参考答案</summary>
 
 1. `f = a(b("POST")(f))`。调用时先进入 a 返回的外层包装。
-2. [clean_recipient](../sharing/forms.py#L7)查到有效用户对象并返回。可选字段留空时仍需处理 None。
+2. [clean_recipient](../sharing/forms.py#L9)查到有效用户对象并返回。可选字段留空时仍需处理 None。
 3. 假设上限为一次且授权仍有效，下载检查 `download_count`，签收检查已有放行时间。它们是两条不同的业务路径。
 4. 第一次成功可能已经用光余额。先查原流水才能把重试识别为同一笔已完成的请求。
 5. 前者比较文件上保存的目录主键，后者沿外键检查目录的所有者。在个人网盘查询中还应明确检查文件归属。

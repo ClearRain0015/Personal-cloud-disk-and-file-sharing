@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}永久删除{% endblock %}
+{% block content %}
+<section class="panel form-panel">
+  <h1>永久删除文件？</h1>
+  <p class="file-name">{{ file.display_name }} · {{ file.size_bytes|filesizeformat }}</p>
+  <p>删除后无法从回收站恢复。</p>
+  <form method="post" action="{% url 'drive:purge' file.pk %}">
+    {% csrf_token %}
+    <footer><a class="button" href="{% url 'drive:trash' %}">取消</a><button class="button danger">永久删除</button></footer>
+  </form>
+</section>
+{% endblock %}

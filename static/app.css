@@ -469,3 +469,11 @@ td small { color: var(--blue); }
 .destinations .identity { padding: 10px 8px; border-radius: 9px; }
 .destinations .identity:hover { background: #6787ff16; }
 .destinations .icon { margin-left: auto; width: 16px; color: var(--muted); }
+
+.file-heading { flex-wrap: wrap; gap: 16px; margin-bottom: 22px; }
+.file-heading > div { min-width: 0; }
+.file-heading .file-actions, #info footer { flex-wrap: wrap; }
+.file-preview .heading { align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.file-preview img { display: block; max-width: 100%; max-height: 65vh; margin: 22px auto 0; }
+.file-preview img[hidden] { display: none; }
+.file-preview pre { margin: 20px 0 0; padding-top: 20px; border-top: 1px solid var(--line); line-height: 1.75; }

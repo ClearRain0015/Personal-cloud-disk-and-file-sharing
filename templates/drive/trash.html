@@ -16,9 +16,7 @@
         <form method="post" action="{% url 'drive:restore' file.pk %}">
           {% csrf_token %}<button class="plain" type="submit">恢复</button>
         </form>
-        <form method="post" data-confirm="永久删除“{{ file.display_name }}”？此操作无法恢复。" action="{% url 'drive:purge' file.pk %}">
-          {% csrf_token %}<button class="plain danger" type="submit">永久删除</button>
-        </form>
+        <a class="danger" href="{% url 'drive:confirm_purge' file.pk %}">永久删除</a>
       </div></td>
     </tr>
   {% empty %}

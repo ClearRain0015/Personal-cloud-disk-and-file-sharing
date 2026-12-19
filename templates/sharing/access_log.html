@@ -5,15 +5,18 @@
 {% if delivery %}
   {% include "sharing/delivery.html" %}
   <h2>访问记录</h2>
-{% else %}
+{% elif share %}
   <h1>访问记录</h1>
   <p class="file-name">{{ share.file.display_name }}</p>
+{% else %}
+  <h1>全部分享动态</h1>
 {% endif %}
 <div class="table-frame"><table class="access-records">
-  <thead><tr><th scope="col">时间</th><th scope="col">访问者</th><th scope="col">操作</th><th scope="col">结果</th><th scope="col">来源 IP</th></tr></thead>
+  <thead><tr>{% if not share %}<th scope="col">文件</th>{% endif %}<th scope="col">时间</th><th scope="col">访问者</th><th scope="col">操作</th><th scope="col">结果</th><th scope="col">来源 IP</th></tr></thead>
   <tbody>
   {% for entry in page_obj %}
     <tr>
+      {% if not share %}<td data-label="文件" class="file-name"><a href="{% url 'sharing:access_log' entry.share_id %}">{{ entry.share.file.display_name }}</a></td>{% endif %}
       <td data-label="时间">{{ entry.created_at|date:"Y-m-d H:i:s" }}</td>
       <td data-label="访问者">{{ entry.user.username|default:"访客" }}</td>
       <td data-label="操作">{{ entry.get_action_display }}</td>
@@ -21,7 +24,7 @@
       <td data-label="来源 IP">{{ entry.ip|default:"—" }}</td>
     </tr>
   {% empty %}
-    <tr><td colspan="5" class="empty">暂无访问记录。</td></tr>
+    <tr><td colspan="{% if share %}5{% else %}6{% endif %}" class="empty">暂无访问记录。</td></tr>
   {% endfor %}
   </tbody>
 </table></div>

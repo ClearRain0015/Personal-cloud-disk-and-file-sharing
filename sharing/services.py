@@ -43,8 +43,12 @@ def token_digest(token):
 
 @transaction.atomic
 def create_link(request, file_id, *, permission, expires_hours, password, max_downloads,
-                recipient=None, require_receipt=False):
+                recipient=None, require_receipt=False, request_id=None):
     stored = drive.owned_file(request.user, file_id, lock=True)
+    if request_id is not None:
+        existing = ShareLink.objects.filter(file=stored, request_id=request_id).first()
+        if existing:
+            return existing, None
     if recipient is not None and (recipient.pk == request.user.pk or not recipient.is_active):
         raise ValidationError("请填写可用的其他账号。")
     if permission == SharePermission.VIEW and stored.detected_type not in PREVIEW_TYPES:
@@ -57,7 +61,8 @@ def create_link(request, file_id, *, permission, expires_hours, password, max_do
             raise ValidationError("文件缺少摘要，请先复检。")
     token = secrets.token_urlsafe(32)
     share = ShareLink.objects.create(
-        file=stored, permission=permission, expires_at=timezone.now() + timedelta(hours=expires_hours),
+        file=stored, request_id=request_id, permission=permission,
+        expires_at=timezone.now() + timedelta(hours=expires_hours),
         password_hash=make_password(password) if password else "", max_downloads=max_downloads,
         token_hash=token_digest(token), recipient=recipient, file_share_version=stored.share_version,
     )

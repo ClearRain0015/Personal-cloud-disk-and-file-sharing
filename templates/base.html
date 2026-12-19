@@ -41,7 +41,7 @@
       {% else %}
         {% include 'theme.html' %}
         <a href="{% url 'accounts:login' %}">登录</a>
-        <a class="button" href="{% url 'accounts:register' %}">注册</a>
+        {% if request.registration_open %}<a class="button" href="{% url 'accounts:register' %}">注册</a>{% endif %}
       {% endif %}
     </header>
     {% if user.is_authenticated %}

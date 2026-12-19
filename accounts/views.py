@@ -1,9 +1,12 @@
 import unicodedata
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.auth.views import LoginView, LogoutView, PasswordChangeView
-from django.db import transaction
+from django.db import IntegrityError, transaction
+from django.http import Http404
+from django.shortcuts import redirect
 from django.urls import reverse_lazy
 from django.views.decorators.debug import sensitive_post_parameters
 from django.views.generic import CreateView, UpdateView
@@ -22,6 +25,29 @@ class RegisterView(CreateView):
     template_name = "accounts/form.html"
     extra_context = {"title": "创建账号", "action": "创建账号", "registration": True}
     success_url = reverse_lazy("accounts:login")
+
+    def dispatch(self, request, *args, **kwargs):
+        if not settings.PUBLIC_REGISTRATION:
+            raise Http404
+        if request.user.is_authenticated:
+            return redirect("drive:index")
+        return super().dispatch(request, *args, **kwargs)
+
+    def post(self, request, *args, **kwargs):
+        decision = consume_attempts(("register_ip", client_ip(request) or "unknown", 10), window_seconds=600)
+        if decision is not AttemptDecision.ALLOW:
+            if decision is AttemptDecision.FIRST_DENIAL:
+                record(request, Event.REGISTER, Result.LIMITED)
+            self.object = None
+            context = self.get_context_data(form=self.form_class(), notice="注册请求过多，请稍后再试。")
+            return self.render_to_response(context, status=429, headers={"Retry-After": "600"})
+        try:
+            return super().post(request, *args, **kwargs)
+        except IntegrityError:
+            form = self.get_form()
+            if form.is_valid() or "username" not in form.errors:
+                raise
+            return self.form_invalid(form)
 
     @transaction.atomic
     def form_valid(self, form):

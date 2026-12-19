@@ -1,6 +1,6 @@
 # 自动化测试执行索引
 
-2026-12-13 首轮执行，2026-12-15 在独立 MySQL 8.4.13 实例执行 Django 测试。E001–E105 沿用首轮编号，E106–E119 对应新增的交付测试，E120 补录目录排序，E121–E130 对应 2026-12-16 新增的组件和页面测试，E131–E142 对应同日新增的架构回归测试。E143–E154 对应 2026-12-17 的中文词库、个人信息与 PDF OCR 回归。点击方法名可查看输入、断言和并发条件。故障注入产生的重试日志与最终断言分开判读。
+2026-12-13 首轮执行，2026-12-15 在独立 MySQL 8.4.13 实例执行 Django 测试。E001–E105 沿用首轮编号，E106–E119 对应新增的交付测试，E120 补录目录排序，E121–E130 对应 2026-12-16 新增的组件和页面测试，E131–E142 对应同日新增的架构回归测试。E143–E154 对应 2026-12-17 的中文词库、个人信息与 PDF OCR 回归。E155–E165 对应 main 两条开发线整合验证。点击方法名可查看输入、断言和并发条件。故障注入产生的重试日志与最终断言分开判读。
 
 [逐项用例](test-cases.md) · [回归报告](test-report.md)
 
@@ -217,3 +217,19 @@
 | <a id="e152"></a>E152 | PdfPageTests.[test_deadline_prevents_starting_another_process](../tests/test_chinese_content.py#L114) | ok | [S20](test-cases.md#s20) |
 | <a id="e153"></a>E153 | ContentSharingTests.[test_recipient_required_and_no_original_text_in_findings](../tests/test_chinese_content.py#L129) | ok | [F40](test-cases.md#f40) |
 | <a id="e154"></a>E154 | ContentSharingTests.[test_renderer_timeout_is_retried_and_access_stays_closed](../tests/test_chinese_content.py#L145) | ok | [S19](test-cases.md#s19) |
+
+## test_branch_integration.py
+
+| 编号 | 自动化方法 | 结果 | 验证内容 |
+| --- | --- | --- | --- |
+| <a id="e155"></a>E155 | BranchIntegrationTests.[test_root_upload_and_escaped_text](../tests/test_branch_integration.py#L35) | ok | 根目录上传与文本转义 |
+| <a id="e156"></a>E156 | BranchIntegrationTests.[test_preview_rechecks_owner_and_state](../tests/test_branch_integration.py#L50) | ok | 预览所有权与检测状态 |
+| <a id="e157"></a>E157 | BranchIntegrationTests.[test_image_preview_access_and_format](../tests/test_branch_integration.py#L61) | ok | 图片转码与隔离 |
+| <a id="e158"></a>E158 | BranchIntegrationTests.[test_owner_activity_is_scoped_to_owned_links](../tests/test_branch_integration.py#L76) | ok | 分享动态按所有者过滤 |
+| <a id="e159"></a>E159 | BranchIntegrationTests.[test_purge_confirmation_does_not_delete](../tests/test_branch_integration.py#L89) | ok | 永久删除确认与 CSRF |
+| <a id="e160"></a>E160 | BranchIntegrationTests.[test_classic_share_request_replayed_through_new_form](../tests/test_branch_integration.py#L103) | ok | 跨入口重试 |
+| <a id="e161"></a>E161 | BranchIntegrationTests.[test_unknown_recipient_and_mixed_fields_never_create_public_links](../tests/test_branch_integration.py#L118) | ok | 混合字段与未知接收人 |
+| <a id="e162"></a>E162 | BranchIntegrationTests.[test_legacy_get_is_only_an_entry_and_last_download_ignores_denials](../tests/test_branch_integration.py#L129) | ok | 旧路径、最近放行与撤销 |
+| <a id="e163"></a>E163 | BranchIntegrationTests.[test_registration_switch_applies_to_both_paths](../tests/test_branch_integration.py#L150) | ok | 统一关闭注册 |
+| <a id="e164"></a>E164 | BranchIntegrationTests.[test_registration_and_upload_limits_shared_by_aliases](../tests/test_branch_integration.py#L158) | ok | 跨入口限流 |
+| <a id="e165"></a>E165 | ShareRetryTests.[test_concurrent_creation_through_both_routes](../tests/test_branch_integration.py#L169) | ok | 并发创建去重 |

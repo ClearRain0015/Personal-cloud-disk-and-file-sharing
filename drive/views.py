@@ -4,17 +4,22 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
+from django.http import HttpResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
-from content_safety.services import ConfirmationRequired
+from accounts.services import AttemptDecision, consume_attempts
+from audit.models import Event, Result
+from audit.services import record
+from content_safety.models import State
+from content_safety.services import ConfirmationRequired, require_access, state_for
+from core.exceptions import FolderUnavailable, ResourceUnavailable
 
-from core.exceptions import FolderUnavailable
-
-from . import services
+from . import previews, services
 from .forms import MoveForm, NameForm, UploadForm
 from .listing import directory_listing, move_targets
 from .models import FileStatus, StoredFile
+from .validators import IMAGE_FORMATS
 
 
 @login_required
@@ -53,7 +58,14 @@ def delete_folder(request, folder_id):
 
 @login_required
 @require_POST
-def upload(request, folder_id):
+def upload(request, folder_id=None):
+    decision = consume_attempts(("upload_user", str(request.user.pk), 30), window_seconds=600)
+    if decision is not AttemptDecision.ALLOW:
+        if decision is AttemptDecision.FIRST_DENIAL:
+            record(request, Event.FILE_UPLOAD, Result.LIMITED)
+        return HttpResponse("上传请求过多，请稍后再试。", status=429, headers={"Retry-After": "600"})
+    if folder_id is None:
+        folder_id = services.ensure_space(request.user).root_folder_id
     form = UploadForm(request.POST, request.FILES)
     if getattr(request, "file_too_large", False):
         messages.error(request, "文件超过单次上传大小限制。")
@@ -80,6 +92,40 @@ def download(request, file_id):
         response = render(request, "drive/confirm.html", {"file": exc.stored, "confirmation": exc.token})
         response["Cache-Control"] = "private, no-store"
         return response
+
+
+@login_required
+@require_GET
+def detail(request, file_id):
+    stored = services.owned_file(request.user, file_id)
+    state = state_for(stored)
+    context = {"file": stored, "risk": State(state)}
+    if state in (State.CLEAN, State.PRIVATE, State.WARN):
+        if stored.detected_type == "text/plain":
+            context.update(previews.read_text(services.open_file(stored), limit=262_144))
+        elif stored.detected_type in IMAGE_FORMATS:
+            context["image"] = True
+    return render(request, "drive/detail.html", context)
+
+
+@login_required
+@require_GET
+def image(request, file_id):
+    stored = services.owned_file(request.user, file_id)
+    if stored.detected_type not in IMAGE_FORMATS:
+        raise ResourceUnavailable("不支持图片预览。")
+    try:
+        require_access(stored)
+    except ValidationError as exc:
+        raise ResourceUnavailable(exc.messages[0]) from exc
+    return previews.image_response(services.open_file(stored), stored.detected_type)
+
+
+@login_required
+@require_GET
+def confirm_purge(request, file_id):
+    stored = services.owned_file(request.user, file_id, status=FileStatus.TRASHED)
+    return render(request, "drive/purge.html", {"file": stored})
 
 
 @login_required

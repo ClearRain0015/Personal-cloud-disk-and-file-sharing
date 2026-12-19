@@ -1,7 +1,9 @@
 import os
+from copy import deepcopy
 from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
+from django.utils.log import DEFAULT_LOGGING
 
 
 BASE_DIR = Path(__file__).resolve().parents[2]
@@ -99,6 +101,7 @@ CSRF_COOKIE_HTTPONLY = True
 SECURE_REFERRER_POLICY = "same-origin"
 X_FRAME_OPTIONS = "DENY"
 AUDIT_USE_PROXY_IP = False
+PUBLIC_REGISTRATION = os.environ.get("DRIVE_PUBLIC_REGISTRATION", "1") == "1"
 LANGUAGE_CODE = "zh-hans"
 TIME_ZONE = "Asia/Shanghai"
 USE_I18N = True
@@ -121,3 +124,9 @@ FILE_UPLOAD_HANDLERS = [
     "django.core.files.uploadhandler.MemoryFileUploadHandler",
     "django.core.files.uploadhandler.TemporaryFileUploadHandler",
 ]
+
+# Legacy path tokens must not appear in Django's console / admin error reports.
+LOGGING = deepcopy(DEFAULT_LOGGING)
+LOGGING["filters"]["hide_share_urls"] = {"()": "config.middleware.HideShareURLs"}
+for handler in LOGGING["handlers"].values():
+    handler.setdefault("filters", []).append("hide_share_urls")

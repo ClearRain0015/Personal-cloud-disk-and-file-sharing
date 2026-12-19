@@ -12,7 +12,8 @@ from content_safety.policy import ARCHIVE, DOCX, EXECUTABLE, XLSX
 TYPES = {
     ".exe": EXECUTABLE, ".zip": ARCHIVE, ".docx": DOCX, ".xlsx": XLSX,
     ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png",
-    ".txt": "text/plain", ".pdf": "application/pdf",
+    ".txt": "text/plain", ".md": "text/plain", ".csv": "text/plain", ".log": "text/plain",
+    ".pdf": "application/pdf",
 }
 PREVIEW_TYPES = {"image/jpeg", "image/png", "text/plain"}
 IMAGE_FORMATS = {"image/jpeg": "JPEG", "image/png": "PNG"}

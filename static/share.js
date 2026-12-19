@@ -2,10 +2,11 @@
 
 const form = document.querySelector("#share-entry");
 const shareStatus = document.querySelector("#share-status");
-const token = window.location.hash.slice(1);
+const legacy = window.location.pathname.match(/^\/s\/([A-Za-z0-9_-]{43})\//);
+const token = legacy ? legacy[1] : window.location.hash.slice(1);
 
 if (/^[A-Za-z0-9_-]{43}$/.test(token)) {
-  window.history.replaceState(null, "", window.location.pathname);
+  window.history.replaceState(null, "", form.action);
   form.elements.token.value = token;
   form.requestSubmit();
 } else {

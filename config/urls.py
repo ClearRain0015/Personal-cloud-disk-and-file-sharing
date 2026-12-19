@@ -13,4 +13,5 @@ urlpatterns = [
     path("drive/", include("drive.urls")),
     path("share/", include("sharing.urls")),
     path("ops/", operations.urls),
+    path("", include("config.legacy")),
 ]

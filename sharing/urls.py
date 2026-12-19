@@ -7,6 +7,7 @@ app_name = "sharing"
 urlpatterns = [
     path("", views.history, name="history"),
     path("create/<uuid:file_id>/", views.create, name="create"),
+    path("activity/", views.activity, name="activity"),
     path("history/<uuid:share_id>/", views.access_log, name="access_log"),
     path("revoke/<uuid:share_id>/", views.revoke, name="revoke"),
     path("open/", views.enter, name="enter"),

@@ -1,6 +1,6 @@
 # 后端接口与前端接入手册
 
-适用版本为本地 `develop-modular` 阶段 3。路径以应用部署在站点根目录为例。本文记录浏览器可用的 HTTP 入口、表单字段、响应行为和 Django 模板上下文。
+适用版本为 `main` 整合版。旧前端迁移请先看[新旧接口对照表](#legacy)。路径以应用部署在站点根目录为例。本文记录浏览器可用的 HTTP 入口、表单字段、响应行为和 Django 模板上下文。
 
 ## 1. 前端接入方式
 
@@ -190,7 +190,7 @@ HTTP 表中列的是业务用法。Django 通用页面可额外处理 HEAD/OPTIO
 | 方法和路径 | URL 名称 | 权限及输入 | 响应 |
 | --- | --- | --- | --- |
 | GET `/` | `home` | 任意 | `302 → /drive/` |
-| GET、POST `/account/register/` | `accounts:register` | 任意。POST `username`、`password1`、`password2`，可选 `email`。用户名最长 150 字符。两次密码一致，密码至少 10 字符，遵循 Django 密码校验。 | GET `200` 表单。注册成功 `302 → /account/login/`，校验失败 `200` 表单错误。 |
+| GET、POST `/account/register/` | `accounts:register` | `DRIVE_PUBLIC_REGISTRATION=1` 时向访客开放。关闭返回 `404`，已登录且开启时跳回网盘。每 IP 每 10 分钟最多提交 10 次，超出返回 `429`。POST `username`、`password1`、`password2`，可选 `email`。用户名最长 150 字符。两次密码一致，密码至少 10 字符，遵循 Django 密码校验。 | GET `200` 表单。注册成功 `302 → /account/login/`，校验失败 `200` 表单错误。 |
 | GET、POST `/account/login/` | `accounts:login` | 任意。POST `username`、`password`，可选 `next`；GET 也可携带 `next`。 | GET `200` 表单。成功 `302` 到安全的 `next` 或 `/`；失败 `200` 表单错误；应用限流 `429`，含 `Retry-After: 900`。 |
 | POST `/account/logout/` | `accounts:logout` | 当前会话，可选 `next`。 | 清理会话，通常 `302 → /account/login/`。有效的 `next` 可指定同站跳转。 |
 | GET、POST `/account/profile/` | `accounts:profile` | 已登录。POST `first_name`、`last_name`、`email`，均可为空，姓名各最长 150 字符。 | GET `200` 本人表单。保存成功 `302` 回资料页，错误 `200` 表单。 |
@@ -206,17 +206,20 @@ HTTP 表中列的是业务用法。Django 通用页面可额外处理 HEAD/OPTIO
 | GET `/drive/folder/{folder_id}/` | `drive:folder` | 同上。 | `200` 指定目录或搜索结果。 |
 | POST `/drive/folder/{folder_id}/create/` | `drive:create_folder` | `name`，最长 180 字符，在该父目录下子文件夹重名时失败。 | 成功 `302` 回父目录。校验错误 `400` 表单。 |
 | POST `/drive/folder/{folder_id}/delete/` | `drive:delete_folder` | 空正文表单。操作对象为非根空目录。 | 成功 `302` 到父目录。目录非空或为根目录时 `302` 回原目录，附错误提示。 |
-| POST `/drive/folder/{folder_id}/upload/` | `drive:upload` | multipart 字段 `file`，一次 1 个文件。 | 成功 `302` 回该目录。表单或内容校验错误 `400`；上传处理器拦截过大文件时 `302` 回目录并提示，反代请求体限制可能先返回 `413`。 |
+| POST `/drive/folder/{folder_id}/upload/` | `drive:upload` | multipart 字段 `file`，一次 1 个文件。EXE 需 `confirm_executable=on`。每账号每 10 分钟最多提交 30 次，超出返回 `429`。 | 成功 `302` 回该目录。表单或内容校验错误 `400`；上传处理器拦截过大文件时 `302` 回目录并提示，反代请求体限制可能先返回 `413`。 |
+| GET `/drive/file/{file_id}/` | `drive:detail` | 本人正常文件。 | `200` 详情页。UTF-8 文本最多显示 262,144 个字符，按纯文本转义。待检、检测失败或阻断时不返回预览内容。跨账号或回收站文件 `404`。 |
+| GET `/drive/file/{file_id}/image/` | `drive:image` | 本人可访问的 JPEG 或 PNG。 | `200 image/png`，长边最多 1400 像素，重新编码。无权访问、检测未通过或类型不符返回 `404`。 |
 | GET、POST `/drive/file/{file_id}/download/` | `drive:download` | 可用文件。 | `200` 附件流或确认页。文件不可访问或内容缺失时 `404`。 |
 | GET、POST `/drive/file/{file_id}/rename/` | `drive:rename` | POST `name`，最长 180 字符，扩展名须与原格式匹配。 | GET `200` 表单。成功 `302` 到所在目录，错误 `200` 表单。 |
 | GET、POST `/drive/file/{file_id}/move/` | `drive:move` | GET 可选 `target`（目录 UUID，默认文件所在目录）与 `page`（子目录页码）。POST 的 `folder` 仍为目标目录 UUID。 | GET 返回当前目录路径及每页 25 个子目录，目标无效或无权查看时返回 404。成功 `302` 到目标目录，错误 `200` 表单。 |
 | POST `/drive/file/{file_id}/trash/` | `drive:send_to_trash` | 空正文表单。对象为可用文件。 | `302` 回原目录。文件移入回收站并继续占用空间，已有分享失效。 |
 | GET `/drive/trash/` | `drive:trash` | 可选 query `page`。 | `200` 本人回收站，按移入时间倒序，每页 25 条。 |
 | POST `/drive/file/{file_id}/restore/` | `drive:restore` | 空正文表单。对象为回收站文件。 | `302` 到原目录，原目录已删除时到根目录。重名或文件暂不可用时 `302` 回回收站并提示。恢复后旧分享仍失效。 |
+| GET `/drive/file/{file_id}/purge/confirm/` | `drive:confirm_purge` | 本人回收站文件。 | `200` 确认页。取消返回回收站，确认后 POST 到下一行的地址。 |
 | POST `/drive/file/{file_id}/purge/` | `drive:purge` | 空正文表单。对象为回收站文件。 | `302 → /drive/trash/`。文件进入清理流程，物理删除完成后返还配额。 |
 | POST `/drive/file/{file_id}/delete/` | `drive:delete` | 空正文表单。对象为可用文件。 | `302` 回原目录，直接进入永久清理流程。常规可撤回操作使用 `trash` 路由。 |
 
-上传默认单文件 50 MiB、个人配额 1 GiB。支持 `.jpg`、`.jpeg`、`.png`、`.txt`、`.pdf`、`.docx`、`.xlsx`、`.zip`、`.exe`，后端按扩展名和内容校验，文本须为 UTF-8，图片最多 2,000 万像素。重命名和移动会检查目标目录内文件重名。用于上传的物理存储键由服务器管理，前端只使用文件 UUID。开发和生产配置入口见[部署手册](deployment.md)。
+上传默认单文件 50 MiB、个人配额 1 GiB。支持 `.jpg`、`.jpeg`、`.png`、`.txt`、`.md`、`.csv`、`.log`、`.pdf`、`.docx`、`.xlsx`、`.zip`、`.exe`，后端按扩展名和内容校验，文本须为 UTF-8，图片最多 2,000 万像素。重命名和移动会检查目标目录内文件重名。用于上传的物理存储键由服务器管理，前端只使用文件 UUID。开发和生产配置入口见[部署手册](deployment.md)。
 
 `page` 和 `directories` 使用 Django `Paginator.get_page()`。无法解析的页码取第一页，越界页码取最后一页。
 
@@ -228,19 +231,23 @@ HTTP 表中列的是业务用法。Django 通用页面可额外处理 HEAD/OPTIO
 
 | 方法和路径 | URL 名称 | 参数 | 响应 |
 | --- | --- | --- | --- |
-| GET `/share/` | `sharing:history` | 可选 query `page`。 | `200` 本人分享列表，包括规则、接收账号、次数和状态。 |
-| GET、POST `/share/create/{file_id}/` | `sharing:create` | GET 表单。POST 使用下表字段。 | GET 及校验失败 `200` 创建表单；成功 `200` 生成结果页。完整地址在该页一次性提供，现有界面由 `#share-address` 展示。 |
+| GET `/share/` | `sharing:history` | 可选 query `page`。 | `200` 本人分享列表，包括规则、接收账号、次数、状态与 `last_download`（最近成功放行时间，无记录时为空）。 |
+| GET `/share/activity/` | `sharing:activity` | 可选 query `page`。 | `200` 本人发出的所有分享的访问记录，按时间倒序，每页 25 条，含文件、访问者、操作、结果、来源 IP，可查看单条分享详情。 |
+| GET、POST `/share/create/{file_id}/` | `sharing:create` | GET 表单。POST 使用下表字段。 | GET 及校验失败 `200` 创建表单；成功 `200` 生成结果页，重复请求 `302 → /share/`。完整地址在该页一次性提供，现有界面由 `#share-address` 展示。 |
 | GET `/share/history/{share_id}/` | `sharing:access_log` | 可选 query `page`。 | `200` 本人分享的访问记录。若创建时要求签收，同页展示交付单。非所有者返回 `404`。 |
 | POST `/share/revoke/{share_id}/` | `sharing:revoke` | 空正文表单。 | `302 → /share/`。可传 `return_to=delivery` 返回交付单。重复撤销保留首次撤销时间。 |
 
 | 创建字段 | 必填 | 值与规则 |
 | --- | --- | --- |
+| `request_id` | 否 | UUID，页面由隐藏字段生成。自建前端建议用 `crypto.randomUUID()`，同一次提交重试时保持不变。 |
 | `permission` | 是 | `view` 仅预览，`download` 允许下载。表单初始为 `download`。 |
 | `expires_hours` | 是 | 1～720 的整数，单位小时。表单初始为 24。 |
 | `password` | 否 | 留空免提取密码，填写时 6～128 字符。 |
 | `max_downloads` | 否 | 1～1,000,000 的整数，留空不限次。仅查看链接留空。 |
 | `recipient` | 否 | 最长 150 字符，填写其他可用账号的用户名。留空为持链接访问。 |
 | `require_receipt` | 否 | 勾选提交 `on`，同时要求 `permission=download` 和其他有效账号 `recipient`。省略时沿用普通分享。 |
+
+**重复提交**　服务端在文件行锁内按 `(file_id, request_id)` 查重，数据库唯一约束保证同一文件、同一编号只建一条分享。新旧入口共享编号。重试通过表单校验后跳回分享记录，既不重发原始令牌，也不修改接收人、有效期或签收要求。修改规则后主动创建另一条链接要换编号。未传编号的新版客户端仍可使用，每次有效提交都会新建。若第一次响应丢失，可撤销该条记录后重新创建。
 
 JPEG、PNG 和 UTF-8 文本支持预览。PDF 可创建下载分享。创建成功时应从响应页取得 `address`，历史页提供规则和记录。
 
@@ -320,6 +327,7 @@ Admin 路由的 `{id}` 为对象主键。框架还注册以下辅助路径。
 | `accounts/form.html` | `form`、`title`、`action`；登录有 `next`，限流有 `notice`，特定页面设置 `login_page`、`registration` 或 `profile`。 |
 | `drive/browse.html` | `space`、`folder`、`trail`（根到当前目录的面包屑）、`page_obj`（文件）、`folder_page`（子目录）、`query`。 |
 | `drive/form.html` | `title`、`form`、`action`、`back`（返回目录 UUID）；上传错误页带 `upload`。 |
+| `drive/detail.html`、`drive/purge.html` | 两页都有 `file`。详情页还提供 `risk`，可预览时提供 `image` 或 `text`、`truncated`。 |
 | `drive/trash.html` | `page_obj` 为回收站文件列表。 |
 | `sharing/create.html`、`sharing/created.html` | 创建表单为 `file`、`form`；成功页为 `share`、`address`。 |
 | `sharing/history.html`、`sharing/access_log.html` | 分享列表为 `page_obj`、`now`；访问记录为 `share`、`page_obj`、`delivery`、`risk`、`now`。 |
@@ -338,6 +346,40 @@ Admin 路由的 `{id}` 为对象主键。框架还注册以下辅助路径。
 
 时间可在模板中用 `date` 过滤器格式化，默认时区为 Asia/Shanghai。`Page` 对象可循环读取项目，也可使用 `number`、`paginator.num_pages`、`has_next` 和 `has_previous` 等分页信息。用 `{% querystring page=page_obj.next_page_number %}` 可保留查找条件。
 
+<a id="legacy"></a>
+
+## 从 develop 迁移旧前端
+
+[旧路由适配器](../config/legacy.py)复用模块化视图与会话。下表中的 `{id}` 是文件 UUID，撤销行使用分享 UUID。POST 使用同源表单、会话 Cookie 和 CSRF 令牌。除上传使用 multipart 外，表单可用 `application/x-www-form-urlencoded`。页面接口返回 HTML 或跳转。新前端优先使用上文列出的带命名空间的 URL。
+
+| 旧入口 | 主入口 | 转接行为 |
+| --- | --- | --- |
+| GET `/` | `/drive/` | `302` 进入个人根目录 |
+| GET、POST `/login/`、`/register/`，POST `/logout/` | `/account/login/`、`/account/register/`、`/account/logout/` | 使用账号模块的表单和注册开关，共享限流计数 |
+| POST `/files/upload/` | `/drive/folder/{folder_id}/upload/` | 自动选本人根目录。提交 `file`，成功后跳转目录 |
+| GET `/files/{id}/`、`/files/{id}/image/` | `/drive/file/{id}/`、`/drive/file/{id}/image/` | 详情页和 PNG 预览，均检查所有权与检测结果 |
+| GET、POST `/files/{id}/download/` | `/drive/file/{id}/download/` | 原件或风险确认页，需确认时按页面提示提交 |
+| POST `/files/{id}/rename/`、`trash/`、`restore/` | `/drive/file/{id}/` 下的同名操作 | 重命名提交 `name`，后两项为空表单。恢复不会重启旧分享 |
+| GET `/trash/`，GET、POST `/files/{id}/purge/` | `/drive/trash/`、`/drive/file/{id}/purge/confirm/`、`/drive/file/{id}/purge/` | GET 显示列表或确认页，POST 才永久删除 |
+| POST `/files/{id}/share/` | `/share/create/{file_id}/` | 见下方字段示例。首次成功 `201`，无效表单 `400`，重复提交 `302 → /share/` |
+| GET `/shares/`，POST `/shares/{share_id}/revoke/` | `/share/`、`/share/revoke/{share_id}/` | 列表提供最近放行时间。撤销保留访问与签收记录 |
+| GET `/events/`、`/ops/` | `/audit/me/`、`/ops/` | 本人操作与其他人对本人分享的访问分开展示，后者从“全部分享动态”进入。运维后台沿用权限检查 |
+| GET `/s/{token}/` 及其 `image/`、`download/` 子路径 | `/share/open/` | 返回过渡页，脚本清除路径中的令牌并通过 CSRF 表单交换会话。访客再选择预览或下载，GET 不扣次数 |
+
+**同一次定向分享的两种写法**　以下是表单字段示例，实际请求还需 CSRF。每次选择一套字段，混用会触发表单错误。
+
+~~~text
+POST /files/{id}/share/
+request_id=7aff9ef8-0486-4fc3-92c3-97b8d54430a1&audience=account&username=assistant&hours=24
+
+POST /share/create/{id}/
+request_id=7aff9ef8-0486-4fc3-92c3-97b8d54430a1&recipient=assistant&permission=download&expires_hours=24
+~~~
+
+旧版必填 `request_id`、`hours`（1、24、168）和 `audience`。`account` 需要其他有效账号 `username`，`public` 对应留空接收人。旧版固定允许下载。提取密码、限次、仅预览和签收使用新版表单。两种入口都执行内容策略，敏感文件不能通过旧表单公开分享。
+
+新链接统一为 `/share/open/#<token>`。旧路径要求浏览器启用 JavaScript，令牌必须匹配当前 MySQL 中的有效分享。原 SQLite 数据和令牌不会随代码合并导入，参见[升级说明](技术文档.md)。
+
 ## 7. 最小前端示例
 
 在 `drive/browse.html` 中，用当前目录对象生成上传表单。
@@ -346,7 +388,7 @@ Admin 路由的 `{id}` 为对象主键。框架还注册以下辅助路径。
 <form method="post" enctype="multipart/form-data" action="{% url 'drive:upload' folder.pk %}">
   {% csrf_token %}
   <label for="file">选择文件</label>
-  <input id="file" type="file" name="file" accept=".jpg,.jpeg,.png,.txt,.pdf,.docx,.xlsx,.zip,.exe" required>
+  <input id="file" type="file" name="file" accept=".jpg,.jpeg,.png,.txt,.md,.csv,.log,.pdf,.docx,.xlsx,.zip,.exe" required>
   <label><input type="checkbox" name="confirm_executable"> 上传 EXE 时确认来源可信</label>
   <button type="submit">上传</button>
 </form>

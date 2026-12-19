@@ -1,0 +1,35 @@
+:root {
+    color-scheme: light;
+    --primary: #3a3a3a;
+    --secondary: #111;
+    --accent: #fff;
+    --header-color: #fff;
+    --breadcrumbs-fg: #333;
+    --breadcrumbs-link-fg: #111;
+    --breadcrumbs-bg: #eee;
+    --link-fg: #111;
+    --link-hover-color: #505050;
+    --link-selected-fg: #111;
+    --error-fg: #111;
+    --message-success-bg: #eee;
+    --message-warning-bg: #eee;
+    --message-error-bg: #eee;
+    --selected-row: #eee;
+    --button-hover-bg: #444;
+    --default-button-bg: #111;
+    --delete-button-bg: #111;
+    --delete-button-hover-bg: #444;
+}
+
+#container :where(input, select, textarea, button, .button, .object-tools a, .module, .messagelist li) {
+    border-radius: 0;
+}
+
+#container img,
+#container .messagelist li {
+    filter: grayscale(1);
+}
+
+#container .theme-toggle {
+    display: none;
+}

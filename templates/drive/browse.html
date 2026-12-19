@@ -61,7 +61,7 @@
     <article class="item">
       <div class="identity">
         <span class="file-icon" title="{{ file.detected_type }}" aria-hidden="true"></span>
-        <div><button class="filename inspect" title="{{ file.display_name }}" data-folder="{% if query %}{{ file.folder.name }}{% else %}{{ folder.name }}{% endif %}" data-location="{% url 'drive:folder' file.folder_id %}">{{ file.display_name }}</button>
+        <div><button class="filename inspect" data-detail="{% url 'drive:detail' file.pk %}" title="{{ file.display_name }}" data-folder="{% if query %}{{ file.folder.name }}{% else %}{{ folder.name }}{% endif %}" data-location="{% url 'drive:folder' file.folder_id %}">{{ file.display_name }}</button>
           {% if query %}<small><a href="{% url 'drive:folder' file.folder_id %}">{{ file.folder.name }}</a></small>{% endif %}
         </div>
       </div>
@@ -72,6 +72,7 @@
         <details class="menu">
           <summary class="icon-btn" aria-label="更多 · {{ file.display_name }}" title="更多">{% include 'icon.html' with name='Ellipsis' only %}</summary>
           <div class="dropdown">
+            <a href="{% url 'drive:detail' file.pk %}">{% include 'icon.html' with name='FileText' only %}文件预览</a>
             <a href="{% url 'drive:rename' file.pk %}">{% include 'icon.html' with name='PenLine' only %}重命名</a>
             <a href="{% url 'drive:move' file.pk %}">{% include 'icon.html' with name='FolderInput' only %}移动</a>
             <form method="post" action="{% url 'drive:send_to_trash' file.pk %}">
@@ -112,7 +113,7 @@
     <dt>上传时间</dt><dd id="info-time"></dd>
     <dt>所在目录</dt><dd><a id="info-folder"></a></dd>
   </dl>
-  <footer><a class="button" id="info-share">{% include 'icon.html' with name='Share2' only %}创建分享</a><a class="button primary" id="info-download">{% include 'icon.html' with name='Download' only %}下载</a></footer>
+  <footer><a class="button" id="info-detail">文件预览</a><a class="button" id="info-share">{% include 'icon.html' with name='Share2' only %}创建分享</a><a class="button primary" id="info-download">{% include 'icon.html' with name='Download' only %}下载</a></footer>
 </dialog>
 {% endif %}
 {% if not query %}{% include 'drive/dialogs.html' %}{% endif %}
