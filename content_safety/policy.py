@@ -4,7 +4,7 @@ import re
 from collections import Counter
 from datetime import date
 from functools import lru_cache
-from pathlib import PurePath
+from pathlib import Path, PurePath
 
 import ahocorasick
 from django.conf import settings
@@ -18,7 +18,37 @@ ARCHIVE = "application/zip"
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 ORDER = [State.CLEAN, State.WARN, State.PRIVATE, State.BLOCK]
+
+
+def _load_lexicon():
+    path = Path(__file__).with_name("lexicon") / "zh.tsv"
+    rows = path.read_text(encoding="utf-8").splitlines()
+    entries = []
+    for row in rows:
+        category, word = row.split("\t")
+        entries.append((normalize(word), "lexicon_" + category))
+    return tuple(entries), hashlib.sha256("\n".join(rows).encode()).hexdigest()
+
+
+LEXICON, LEXICON_VERSION = _load_lexicon()
+
+# A label or district anchors the match. Require a street/building and a
+# numbered location so that city names and course titles stay shareable.
+ADDRESS = re.compile(
+    r"(?:家庭住址|住址|收货地址|居住地址|联系地址|通讯地址|户籍地址|现住址|详细地址|地址|"
+    r"[省市区县])"
+    r"[ \t:]{0,5}[\u4e00-\u9fff0-9a-z \t-]{1,48}?"
+    r"(?:路|街|道|巷|弄|村|小区|花园|公寓|苑|里|胡同|社区|大厦|广场|新村|庄|镇)"
+    r"[甲乙丙丁东南西北段区座楼 \t-]{0,6}[0-9一二三四五六七八九十百零〇]{1,8}"
+    r"[ \t]{0,3}(?:号|弄|栋|幢|室|单元|座|楼)"
+)
 PATTERNS = {
+    "passport": re.compile(r"(?<![a-z0-9])(?:[ge][0-9]{8}|e[a-hj-np-z][0-9]{7})(?![a-z0-9])"),
+    "address": ADDRESS,
+    "landline": re.compile(
+        r"(?<!\d)(?:\(0[1-9]\d{1,2}\)[ -]?|0[1-9]\d{1,2}[ -])"
+        r"[1-9]\d{6,7}(?!\d)"
+    ),
     "phone": re.compile(r"(?<!\d)1[3-9]\d{9}(?!\d)"),
     "email": re.compile(r"[\w.+-]{1,64}@[\w.-]{1,180}\.[a-z]{2,24}\b"),
     "credential": re.compile(r"\b(?:password|passwd|api[_-]?key|access[_-]?token|secret[_-]?key)\s*[:=]\s*\S{6,}"),
@@ -54,12 +84,15 @@ def compile_policy(rules, socket_path, ocr, language):
 
 class Policy:
     def __init__(self, rules, socket_path, ocr, language):
-        version = json.dumps([1, rules, socket_path, ocr, language])
+        version = json.dumps([2, LEXICON_VERSION, rules, socket_path, ocr, language])
         self.version = hashlib.sha256(version.encode()).hexdigest()
         self.hashes = set()
         self.types = {}
         self.keywords = ahocorasick.Automaton()
         self.exceptions = ahocorasick.Automaton()
+        # Adding the same normalized word below replaces its built-in action.
+        for word, category in LEXICON:
+            self.keywords.add_word(word, (len(word), category, State.PRIVATE))
         for pk, kind, raw, action in rules:
             value = normalize(raw).strip()
             if not value:
@@ -71,7 +104,7 @@ class Policy:
             elif kind == Rule.Kind.EXCEPTION:
                 self.exceptions.add_word(value, len(value))
             else:
-                self.keywords.add_word(value, (len(value), pk, action))
+                self.keywords.add_word(value, (len(value), f"rule_{pk}", action))
         for matcher in (self.keywords, self.exceptions):
             if len(matcher):
                 matcher.make_automaton()
@@ -98,10 +131,10 @@ class Policy:
                 for end, length in self.exceptions.iter(text):
                     spans[end] = max(spans.get(end, 0), length)
             matches = 0
-            for end, (length, pk, action) in self.keywords.iter(text):
+            for end, (length, category, action) in self.keywords.iter(text):
                 if spans and any(spans.get(i, 0) >= length + i - end for i in range(end, end + 180)):
                     continue
-                hits[f"rule_{pk}"] += 1
+                hits[category] += 1
                 actions.append(action)
                 matches += 1
                 if matches >= 10000:

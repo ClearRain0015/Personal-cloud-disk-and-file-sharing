@@ -142,6 +142,17 @@ GET `/api/v1/drive/files/{file_id}/safety/`（`api:file_safety`）读取本人�
 
 `findings` 和 `name_findings` 分别统计正文和名称的命中次数。只返回类别、规则编号和数量。`duplicate` 仅比较本人可用文件的 SHA-256。`checked_at` 可为 null。
 
+新增的命中键如下，未命中时省略。客户端应保留对其他规则编号和类别的兼容。有效状态以 `state` 为准。
+
+| 键 | 含义 |
+| --- | --- |
+| `passport` | 疑似中国普通护照号码，匹配 G 或 E 加 8 位数字、E 加一位英文字母（排除 I/O）再加 7 位数字 |
+| `address` | 疑似中文住址，要求地址标签或行政区划线索、道路或小区等名称及门牌或楼栋数字 |
+| `landline` | 带区号且有分隔符或区号括号的固定电话 |
+| `lexicon_cheating`、`lexicon_fraud`、`lexicon_weapons`、`lexicon_adult` | [内置词表](../content_safety/lexicon/README.md)分类命中，默认限制为指定账号分享 |
+
+这些模式只识别文本特征，不核验证件真伪、地址归属或号码持有人。OCR 和原生文本都可能产生匹配，计数表示命中次数，不代表人数。
+
 | state | 前端处理 |
 | --- | --- |
 | `pending` | 等待检测或规则变更后等待复检。 |

@@ -1,5 +1,18 @@
 # 测试报告
 
+## 2026-12-17 中文内容检测与 PDF 扫描
+
+以 `develop-modular` 的 `716a1f1` 为基线。独立临时 MySQL 实例中 **154 / 154 项通过，耗时 29.184 秒**。新增 [12 项测试](test-evidence.md#e143)，覆盖词表分类、管理员覆盖与例外、个人信息格式、策略换版、逐页选取、混排去重、超时与空结果，以及指定账号分享。自动化用例模拟外部命令输出或异常。
+
+另用本机 Ubuntu 24.04 的 Poppler 与 Tesseract 5.3.4（`chi_sim+eng`）执行两组真实识别。Windows 测试进程将外部命令转给 WSL，样本均为程序生成的合成数据，未调用云服务或 ClamAV。
+
+| 输入 | 观察结果 |
+| --- | --- |
+| 三页纯扫描 PDF，分别含虚构中文住址、普通护照样例和代写类短语 | 默认分段漏识别短语。改用 PDF 专用 `--psm 6` 后，`address`、`passport` 和 `lexicon_cheating` 各 1 次，状态 private |
+| 两页 PDF，第一页同时含图片住址和原生邮箱，第二页只有原生邮箱 | 只调用一次渲染和 OCR，`address` 1 次、`email` 2 次，状态 private |
+
+结果仅代表上述样本。迁移一致性、空库迁移、生产配置检查和改动文件 Ruff 均通过。全项目 Bandit 检查 3,056 行，0 高危、0 中危、3 低危，分别为 [subprocess 导入](../content_safety/extract.py#L3)、[OCR](../content_safety/extract.py#L35) 和 [PDF 渲染](../content_safety/extract.py#L52) 调用。程序使用固定绝对路径和参数数组，未启用 shell。
+
 ## 2026-12-16 架构优化回归
 
 以 `develop-modular` 的 `9e06858` 为基线，在本地独立 MySQL 实例与临时私有目录运行。**142 / 142 项通过，耗时 13.757 秒**。新增 [12 项测试](test-evidence.md#e131)，沿用 44 项功能场景和 27 项安全场景的编号。
@@ -28,7 +41,7 @@ Chrome 实测通过多选和拖放上传、错误账号拦截、原件下载比�
 
 ### 静态检查与依赖
 
-- 迁移一致性、空库迁移、生产模式 `check --deploy --fail-level WARNING` 通过。Bandit 1.9.4 检查 2,911 行，0 高危、0 中危、2 低危，无扫描错误。B404 和 B603 分别位于 [导入处](../content_safety/extract.py#L2) 与 [OCR 调用](../content_safety/extract.py#L28)。程序路径固定，语言来自服务配置，使用参数数组和标准输入，设置 30 秒超时。保留提示，部署时仍需限制进程资源。
+- 迁移一致性、空库迁移、生产模式 `check --deploy --fail-level WARNING` 通过。Bandit 1.9.4 检查 2,911 行，0 高危、0 中危、2 低危，无扫描错误。B404 和 B603 分别位于 [导入处](../content_safety/extract.py#L3) 与 [OCR 调用](../content_safety/extract.py#L35)。程序路径固定，语言来自服务配置，使用参数数组和标准输入，设置 30 秒超时。保留提示，部署时仍需限制进程资源。
 - Ruff 0.16.2 使用 `ruff check --isolated --no-cache --select E4,E7,E9,F,B,UP,PLW --target-version py310 --exclude migrations .` 通过。目标版本与课堂环境记录一致。三个前端脚本均通过 `node --check`。模块间依赖与后续改进见[设计说明](sdd.md)。
 - 核对本地安装包的 PyPI 版本元数据。本地 Pillow 从 12.3.0 升至 13.0.0，虚拟环境 pip 从 25.3 升至 26.2。两者升级前后各跑一次全套测试，均通过。`pip check` 和离线依赖安装预检通过。公开公告按包版本匹配，同一问题可能有多个标识。课堂机上次记录为 Python 3.10，仍需按[部署手册](deployment.md)升级运行环境。
 - 本机无头 Chrome 三账号回归通过。覆盖拖放上传、图片校验、列表与网格、搜索排序、签到、资料、回收站恢复和退出。错误账号被拒，正确接收人下载内容与原件一致，签收后撤销仍保留历史。复制链接使用模拟剪贴板。
@@ -73,7 +86,7 @@ Windows 本地 develop-modular，应用基线 059a757，包含工作区中的 uW
 | Bandit 1.9.4 | 扫描 config 和六个业务模块，2756 行。高危 0，中危 0，低危 2 |
 | 发布记录复核 | 此前云端拉取 GitHub 超时，官方 API 核对在用提交为 059a757，网盘仍可用。未重新部署或演练回退 |
 
-Bandit 在 [extract.py 第 2 行](../content_safety/extract.py#L2)报告 B404，在[第 28 行](../content_safety/extract.py#L28)报告 B603。OCR 以固定程序路径和参数列表调用 Tesseract，图片从标准输入传递，超时为 30 秒。保留两项低危记录。后续改变外部命令或新增可配置参数时重新评估。
+Bandit 在 [extract.py 导入处](../content_safety/extract.py#L3)报告 B404，在[Tesseract 调用处](../content_safety/extract.py#L35)报告 B603。OCR 以固定程序路径和参数列表调用 Tesseract，图片从标准输入传递，超时为 30 秒。保留两项低危记录。后续改变外部命令或新增可配置参数时重新评估。
 
 ### 关键结论
 

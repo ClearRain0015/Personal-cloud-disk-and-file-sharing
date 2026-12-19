@@ -1,5 +1,7 @@
 import io
+import re
 import subprocess
+import time
 from pathlib import PurePosixPath
 from zipfile import ZipFile
 
@@ -13,23 +15,71 @@ from .policy import ARCHIVE, DOCX, EXECUTABLE, XLSX
 
 MAX_TEXT = 2_000_000
 MAX_EXPANDED = 32 * 1024**2
+PDF_OCR_SECONDS = 120
 
 
 class Incomplete(Exception):
     """The worker could not examine all of the submitted content."""
 
 
-def ocr(data):
+def ocr(data, *, timeout=30, pdf_page=False):
     with Image.open(io.BytesIO(data), formats=["JPEG", "PNG"]) as image:
         if image.width * image.height > 20_000_000:
             raise Incomplete
         image.load()
     # The executable and arguments are fixed by the service, never by file metadata.
+    args = ["/usr/bin/tesseract", "stdin", "stdout", "-l", settings.OCR_LANG]
+    if pdf_page:
+        # Auto-layout can discard short Chinese lines on scanned pages.
+        args.extend(["--psm", "6"])
     result = subprocess.run(
-        ["/usr/bin/tesseract", "stdin", "stdout", "-l", settings.OCR_LANG],
-        input=data, capture_output=True, timeout=30, check=True,
+        args,
+        input=data, capture_output=True, timeout=timeout, check=True,
     )
-    return result.stdout.decode("utf-8")
+    # Tesseract inserts spaces at some Chinese character boundaries.
+    return re.sub(r"(?<=[\u4e00-\u9fff])[ \t]+(?=[\u4e00-\u9fff])", "", result.stdout.decode("utf-8"))
+
+
+def _remaining(deadline):
+    seconds = deadline - time.monotonic()
+    if seconds <= 0:
+        raise Incomplete
+    return min(30, seconds)
+
+
+def _page_ocr(path, number, deadline):
+    # Render the visible page, including inline images and nested forms.
+    image = subprocess.run(
+        ["/usr/bin/pdftoppm", "-f", str(number), "-l", str(number), "-singlefile",
+         "-scale-to", "2400", "-gray", "-png", str(path.resolve())],
+        capture_output=True, timeout=_remaining(deadline), check=True,
+    )
+    if not image.stdout:
+        raise Incomplete
+    return ocr(image.stdout, timeout=_remaining(deadline), pdf_page=True)
+
+
+def pdf_text(path):
+    deadline = time.monotonic() + PDF_OCR_SECONDS
+    with path.open("rb") as source:
+        pdf = PdfReader(source, strict=True)
+        if pdf.is_encrypted or not 1 <= len(pdf.pages) <= 150:
+            raise Incomplete
+        for number, page in enumerate(pdf.pages, 1):
+            text = page.extract_text().strip()
+            if text:
+                yield text
+            if settings.CONTENT_OCR and (not text or page.images):
+                recognized = _page_ocr(path, number, deadline).strip()
+                if not text and not recognized:
+                    raise Incomplete
+                # Keep native text and only add new OCR lines on mixed pages.
+                native = {"".join(line.split()) for line in text.splitlines()}
+                for line in recognized.splitlines():
+                    if line.strip() and "".join(line.split()) not in native:
+                        yield line
+            elif not text:
+                raise Incomplete
 
 
 def archive_text(source, kind):
@@ -68,15 +118,7 @@ def pieces(path, kind):
         with path.open(encoding="utf-8") as source:
             yield source.read(MAX_TEXT + 1)
     elif kind == "application/pdf":
-        with path.open("rb") as source:
-            pdf = PdfReader(source, strict=True)
-            if pdf.is_encrypted or len(pdf.pages) > 150 or not pdf.pages:
-                raise Incomplete
-            for page in pdf.pages:
-                text = page.extract_text()
-                if not text.strip():
-                    raise Incomplete
-                yield text
+        yield from pdf_text(path)
     elif kind.startswith("image/"):
         if settings.CONTENT_OCR:
             yield ocr(path.read_bytes())

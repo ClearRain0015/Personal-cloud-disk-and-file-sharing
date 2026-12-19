@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1020 613" width="1020" height="613" role="img" aria-label="05   积分  /  两种操作如何识别重复提交">
+<defs><marker id="arr" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8z" fill="#547089"/></marker></defs>
+<rect width="100%" height="100%" rx="16" fill="#FAFCFF"/>
+<g font-family="Microsoft YaHei, PingFang SC, sans-serif">
+<text x="24" y="36" text-anchor="start" font-size="23" font-weight="700" fill="#15304B">05   积分  /  两种操作如何识别重复提交</text>
+<rect x="24" y="66" width="282" height="82" rx="12" fill="#EAF2FF" stroke="#3972C3" stroke-width="1.6"/>
+<text x="165" y="98" text-anchor="middle" font-size="18" font-weight="700" fill="#15304B">网页表单</text>
+<text x="165" y="126" text-anchor="middle" font-size="16" font-weight="400" fill="#3972C3">points.views</text>
+<rect x="369" y="66" width="282" height="82" rx="12" fill="#EAF2FF" stroke="#3972C3" stroke-width="1.6"/>
+<text x="510" y="98" text-anchor="middle" font-size="18" font-weight="700" fill="#15304B">points.services</text>
+<text x="510" y="126" text-anchor="middle" font-size="16" font-weight="400" fill="#3972C3">两种入口共用业务逻辑</text>
+<rect x="714" y="66" width="282" height="82" rx="12" fill="#EAF2FF" stroke="#3972C3" stroke-width="1.6"/>
+<text x="855" y="98" text-anchor="middle" font-size="18" font-weight="700" fill="#15304B">JSON 请求</text>
+<text x="855" y="126" text-anchor="middle" font-size="16" font-weight="400" fill="#3972C3">config.api</text>
+<rect x="24" y="203" width="282" height="82" rx="12" fill="#E0F6F2" stroke="#087B74" stroke-width="1.6"/>
+<text x="165" y="235" text-anchor="middle" font-size="18" font-weight="700" fill="#15304B">签到 · _credit_daily</text>
+<text x="165" y="263" text-anchor="middle" font-size="16" font-weight="400" fill="#087B74">锁账户，查上海当日流水</text>
+<rect x="369" y="203" width="282" height="82" rx="12" fill="#F0ECFF" stroke="#7355BA" stroke-width="1.6"/>
+<text x="510" y="235" text-anchor="middle" font-size="18" font-weight="700" fill="#15304B">已有流水</text>
+<text x="510" y="263" text-anchor="middle" font-size="16" font-weight="400" fill="#7355BA">返回原记录，created=False</text>
+<rect x="714" y="203" width="282" height="82" rx="12" fill="#E0F6F2" stroke="#087B74" stroke-width="1.6"/>
+<text x="855" y="235" text-anchor="middle" font-size="18" font-weight="700" fill="#15304B">兑换 · redeem</text>
+<text x="855" y="263" text-anchor="middle" font-size="16" font-weight="400" fill="#087B74">锁账户，查本次请求 UUID</text>
+<rect x="24" y="340" width="282" height="82" rx="12" fill="#E0F6F2" stroke="#087B74" stroke-width="1.6"/>
+<text x="165" y="372" text-anchor="middle" font-size="18" font-weight="700" fill="#15304B">首次签到</text>
+<text x="165" y="400" text-anchor="middle" font-size="16" font-weight="400" fill="#087B74">余额增加 10 分</text>
+<rect x="369" y="340" width="282" height="82" rx="12" fill="#E0F6F2" stroke="#087B74" stroke-width="1.6"/>
+<text x="510" y="372" text-anchor="middle" font-size="18" font-weight="700" fill="#15304B">流水与审计一起提交</text>
+<text x="510" y="400" text-anchor="middle" font-size="16" font-weight="400" fill="#087B74">返回记录，created=True</text>
+<rect x="714" y="340" width="282" height="82" rx="12" fill="#E0F6F2" stroke="#087B74" stroke-width="1.6"/>
+<text x="855" y="372" text-anchor="middle" font-size="18" font-weight="700" fill="#15304B">新请求 · 检查整包额度</text>
+<text x="855" y="400" text-anchor="middle" font-size="16" font-weight="400" fill="#087B74">检查余额是否足够</text>
+<rect x="369" y="477" width="282" height="82" rx="12" fill="#E0F6F2" stroke="#087B74" stroke-width="1.6"/>
+<text x="510" y="509" text-anchor="middle" font-size="18" font-weight="700" fill="#15304B">满足条件 · increase_quota</text>
+<text x="510" y="537" text-anchor="middle" font-size="16" font-weight="400" fill="#087B74">扣 50 分，扩容 100 MiB</text>
+<rect x="714" y="477" width="282" height="82" rx="12" fill="#FCEAED" stroke="#B64256" stroke-width="1.6"/>
+<text x="855" y="509" text-anchor="middle" font-size="18" font-weight="700" fill="#15304B">余额或整包额度不足</text>
+<text x="855" y="537" text-anchor="middle" font-size="16" font-weight="400" fill="#B64256">拒绝新兑换，API 返回 409</text>
+<path d="M306 107 L366 107" fill="none" stroke="#547089" stroke-width="2.2" marker-end="url(#arr)"/>
+<path d="M714 107 L654 107" fill="none" stroke="#547089" stroke-width="2.2" marker-end="url(#arr)"/>
+<path d="M419.76 148 V175.5 H255.24 L255.24 200" fill="none" stroke="#547089" stroke-width="2.2" marker-end="url(#arr)"/>
+<path d="M600.24 148 V175.5 H764.76 L764.76 200" fill="none" stroke="#547089" stroke-width="2.2" marker-end="url(#arr)"/>
+<path d="M306 244 L366 244" fill="none" stroke="#547089" stroke-width="2.2" marker-end="url(#arr)"/>
+<path d="M714 244 L654 244" fill="none" stroke="#547089" stroke-width="2.2" marker-end="url(#arr)"/>
+<path d="M165 285 L165 337" fill="none" stroke="#547089" stroke-width="2.2" marker-end="url(#arr)"/>
+<path d="M306 381 L366 381" fill="none" stroke="#547089" stroke-width="2.2" marker-end="url(#arr)"/>
+<path d="M855 285 L855 337" fill="none" stroke="#547089" stroke-width="2.2" marker-end="url(#arr)"/>
+<path d="M764.76 422 V449.5 H600.24 L600.24 474" fill="none" stroke="#547089" stroke-width="2.2" marker-end="url(#arr)"/>
+<path d="M510 477 L510 425" fill="none" stroke="#547089" stroke-width="2.2" marker-end="url(#arr)"/>
+<path d="M855 422 L855 474" fill="none" stroke="#547089" stroke-width="2.2" marker-end="url(#arr)"/>
+</g></svg>

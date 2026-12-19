@@ -1,6 +1,6 @@
 # 自动化测试执行索引
 
-2026-12-13 首轮执行，2026-12-15 在独立 MySQL 8.4.13 实例执行 Django 测试。E001–E105 沿用首轮编号，E106–E119 对应新增的交付测试，E120 补录目录排序，E121–E130 对应 2026-12-16 新增的组件和页面测试，E131–E142 对应同日新增的架构回归测试。点击方法名可查看输入、断言和并发条件。故障注入产生的重试日志与最终断言分开判读。
+2026-12-13 首轮执行，2026-12-15 在独立 MySQL 8.4.13 实例执行 Django 测试。E001–E105 沿用首轮编号，E106–E119 对应新增的交付测试，E120 补录目录排序，E121–E130 对应 2026-12-16 新增的组件和页面测试，E131–E142 对应同日新增的架构回归测试。E143–E154 对应 2026-12-17 的中文词库、个人信息与 PDF OCR 回归。点击方法名可查看输入、断言和并发条件。故障注入产生的重试日志与最终断言分开判读。
 
 [逐项用例](test-cases.md) · [回归报告](test-report.md)
 
@@ -200,3 +200,20 @@
 | <a id="e140"></a>E140 | DeliveryLockTests.[test_concurrent_delivery_downloads_share_one_allowance](../tests/test_architecture.py#L148) | ok | [S12](test-cases.md#s12) |
 | <a id="e141"></a>E141 | DeliveryLockTests.[test_change_between_digest_and_release_is_rejected](../tests/test_architecture.py#L164) | ok | [S26](test-cases.md#s26) |
 | <a id="e142"></a>E142 | DeliveryLockTests.[test_failed_audit_rolls_back_download_and_closes_handle](../tests/test_architecture.py#L179) | ok | [S27](test-cases.md#s27) |
+
+## test_chinese_content.py
+
+| 编号 | 测试类与方法 | 结果 | 对应用例 |
+| --- | --- | --- | --- |
+| <a id="e143"></a>E143 | ChinesePolicyTests.[test_bundled_categories_and_normalization](../tests/test_chinese_content.py#L42) | ok | [S18](test-cases.md#s18) |
+| <a id="e144"></a>E144 | ChinesePolicyTests.[test_rule_override_and_local_exception](../tests/test_chinese_content.py#L52) | ok | [S18](test-cases.md#s18) |
+| <a id="e145"></a>E145 | ChinesePolicyTests.[test_passport_formats_and_boundaries](../tests/test_chinese_content.py#L60) | ok | [S18](test-cases.md#s18) |
+| <a id="e146"></a>E146 | ChinesePolicyTests.[test_addresses_and_landlines](../tests/test_chinese_content.py#L66) | ok | [S18](test-cases.md#s18) |
+| <a id="e147"></a>E147 | ChinesePolicyTests.[test_dictionary_revision_changes_policy_key](../tests/test_chinese_content.py#L72) | ok | [S19](test-cases.md#s19) |
+| <a id="e148"></a>E148 | PdfPageTests.[test_text_only_page_skips_ocr](../tests/test_chinese_content.py#L88) | ok | [F38](test-cases.md#f38) |
+| <a id="e149"></a>E149 | PdfPageTests.[test_mixed_page_keeps_native_text_and_filters_duplicate_lines](../tests/test_chinese_content.py#L93) | ok | [F38](test-cases.md#f38) |
+| <a id="e150"></a>E150 | PdfPageTests.[test_render_targets_only_requested_page_and_normalizes_chinese_spacing](../tests/test_chinese_content.py#L97) | ok | [F38](test-cases.md#f38) |
+| <a id="e151"></a>E151 | PdfPageTests.[test_empty_result_or_disabled_ocr_cannot_clear_a_scan](../tests/test_chinese_content.py#L108) | ok | [S20](test-cases.md#s20) |
+| <a id="e152"></a>E152 | PdfPageTests.[test_deadline_prevents_starting_another_process](../tests/test_chinese_content.py#L114) | ok | [S20](test-cases.md#s20) |
+| <a id="e153"></a>E153 | ContentSharingTests.[test_recipient_required_and_no_original_text_in_findings](../tests/test_chinese_content.py#L129) | ok | [F40](test-cases.md#f40) |
+| <a id="e154"></a>E154 | ContentSharingTests.[test_renderer_timeout_is_retried_and_access_stays_closed](../tests/test_chinese_content.py#L145) | ok | [S19](test-cases.md#s19) |

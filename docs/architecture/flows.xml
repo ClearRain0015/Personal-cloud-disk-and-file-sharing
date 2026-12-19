@@ -1,0 +1,149 @@
+<mxfile host="app.diagrams.net">
+<diagram id="boundaries" name="01   信任边界  /  谁把什么交给了谁">
+<mxGraphModel grid="1" pageWidth="1020" pageHeight="613">
+<root>
+<mxCell id="0"/><mxCell id="1" parent="0"/>
+<mxCell id="title" value="01   信任边界  /  谁把什么交给了谁" style="text;strokeColor=none;fillColor=none;fontSize=22;align=left;fontStyle=1;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="24" y="12" width="960" height="36" as="geometry"/></mxCell>
+<mxCell id="browser" value="浏览器 · B1 / B6&#xa;凭据、原件与页面" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#EAF2FF;strokeColor=#3972C3;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="24" y="66" width="282" height="82" as="geometry"/></mxCell>
+<mxCell id="front" value="Nginx · HTTPS&#xa;覆盖代理标头、限制请求体" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#EAF2FF;strokeColor=#3972C3;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="369" y="66" width="282" height="82" as="geometry"/></mxCell>
+<mxCell id="assets" value="静态资源&#xa;/static/ · CSS / JS" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#E0F6F2;strokeColor=#087B74;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="714" y="66" width="282" height="82" as="geometry"/></mxCell>
+<mxCell id="git" value="GitHub · B8&#xa;受控分支与提交号" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#F0ECFF;strokeColor=#7355BA;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="24" y="203" width="282" height="82" as="geometry"/></mxCell>
+<mxCell id="web" value="uWSGI → Django · B2&#xa;Unix socket · 业务服务" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#EAF2FF;strokeColor=#3972C3;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="369" y="203" width="282" height="82" as="geometry"/></mxCell>
+<mxCell id="db" value="MySQL · B3&#xa;会话、元数据、流水、审计" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#E0F6F2;strokeColor=#087B74;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="714" y="203" width="282" height="82" as="geometry"/></mxCell>
+<mxCell id="ops" value="运维与发布 · B5&#xa;配置、版本与备份" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#F0ECFF;strokeColor=#7355BA;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="24" y="340" width="282" height="82" as="geometry"/></mxCell>
+<mxCell id="disk" value="私有目录 · B4&#xa;暂存区与随机键原件" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#E0F6F2;strokeColor=#087B74;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="369" y="340" width="282" height="82" as="geometry"/></mxCell>
+<mxCell id="worker" value="scan_content&#xa;读取待检记录与私有原件" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#FFF3DF;strokeColor=#B86A10;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="714" y="340" width="282" height="82" as="geometry"/></mxCell>
+<mxCell id="engine" value="检测引擎 · B7&#xa;ClamAV / Tesseract" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#FFF3DF;strokeColor=#B86A10;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="714" y="477" width="282" height="82" as="geometry"/></mxCell>
+<mxCell id="edge0" edge="1" parent="1" source="browser" target="front" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#547089;"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="edge1" edge="1" parent="1" source="front" target="assets" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#547089;"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="edge2" edge="1" parent="1" source="front" target="web" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#547089;"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="edge3" edge="1" parent="1" source="web" target="db" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#547089;"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="edge4" edge="1" parent="1" source="web" target="disk" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#547089;"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="edge5" edge="1" parent="1" source="git" target="ops" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#547089;"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="edge6" edge="1" parent="1" source="ops" target="disk" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#547089;"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="edge7" edge="1" parent="1" source="db" target="worker" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#547089;"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="edge8" edge="1" parent="1" source="disk" target="worker" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#547089;"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="edge9" edge="1" parent="1" source="worker" target="engine" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#547089;"><mxGeometry relative="1" as="geometry"/></mxCell>
+</root>
+</mxGraphModel>
+</diagram>
+<diagram id="entities" name="02   数据关系  /  箭头从主体指向关联数据">
+<mxGraphModel grid="1" pageWidth="1020" pageHeight="613">
+<root>
+<mxCell id="0"/><mxCell id="1" parent="0"/>
+<mxCell id="title" value="02   数据关系  /  箭头从主体指向关联数据" style="text;strokeColor=none;fillColor=none;fontSize=22;align=left;fontStyle=1;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="24" y="12" width="960" height="36" as="geometry"/></mxCell>
+<mxCell id="space" value="DriveSpace · 每人至多 1 个&#xa;配额、占用、根目录" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#E0F6F2;strokeColor=#087B74;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="24" y="66" width="282" height="82" as="geometry"/></mxCell>
+<mxCell id="user" value="User · 登录身份&#xa;文件所有者 / 接收人" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#EAF2FF;strokeColor=#3972C3;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="369" y="66" width="282" height="82" as="geometry"/></mxCell>
+<mxCell id="acct" value="PointsAccount · 至多 1 个&#xa;余额、累计扩容" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#F0ECFF;strokeColor=#7355BA;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="714" y="66" width="282" height="82" as="geometry"/></mxCell>
+<mxCell id="folder" value="Folder · 目录树&#xa;parent 指回自身表" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#E0F6F2;strokeColor=#087B74;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="24" y="203" width="282" height="82" as="geometry"/></mxCell>
+<mxCell id="file" value="StoredFile · 多个&#xa;名称、存储键、分享版本" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#EAF2FF;strokeColor=#3972C3;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="369" y="203" width="282" height="82" as="geometry"/></mxCell>
+<mxCell id="entry" value="Entry · 多笔流水&#xa;签到日 / 兑换 UUID" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#F0ECFF;strokeColor=#7355BA;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="714" y="203" width="282" height="82" as="geometry"/></mxCell>
+<mxCell id="scan" value="Scan · 至多 1 条&#xa;内容摘要、状态、策略版本" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#FFF3DF;strokeColor=#B86A10;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="24" y="340" width="282" height="82" as="geometry"/></mxCell>
+<mxCell id="share" value="ShareLink · 多条&#xa;接收人、权限、限次" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#EAF2FF;strokeColor=#3972C3;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="369" y="340" width="282" height="82" as="geometry"/></mxCell>
+<mxCell id="access" value="ShareAccessLog · 多条&#xa;访问人、操作、结果" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#E0F6F2;strokeColor=#087B74;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="714" y="340" width="282" height="82" as="geometry"/></mxCell>
+<mxCell id="delivery" value="Delivery · 可选 1 张&#xa;原名、摘要、放行与签收" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#FFF3DF;strokeColor=#B86A10;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="369" y="477" width="282" height="82" as="geometry"/></mxCell>
+<mxCell id="edge0" edge="1" parent="1" source="user" target="space" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#547089;"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="edge1" edge="1" parent="1" source="user" target="acct" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#547089;"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="edge2" edge="1" parent="1" source="space" target="folder" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#547089;"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="edge3" edge="1" parent="1" source="user" target="file" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#547089;"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="edge4" edge="1" parent="1" source="acct" target="entry" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#547089;"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="edge5" edge="1" parent="1" source="folder" target="file" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#547089;"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="edge6" edge="1" parent="1" source="file" target="scan" style="exitX=0.18;exitY=1;entryX=0.8200000000000001;entryY=0;edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#547089;"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="edge7" edge="1" parent="1" source="file" target="share" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#547089;"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="edge8" edge="1" parent="1" source="share" target="access" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#547089;"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="edge9" edge="1" parent="1" source="share" target="delivery" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#547089;"><mxGeometry relative="1" as="geometry"/></mxCell>
+</root>
+</mxGraphModel>
+</diagram>
+<diagram id="upload" name="03   上传  /  从表单到私有原件，再到访问决策">
+<mxGraphModel grid="1" pageWidth="1020" pageHeight="613">
+<root>
+<mxCell id="0"/><mxCell id="1" parent="0"/>
+<mxCell id="title" value="03   上传  /  从表单到私有原件，再到访问决策" style="text;strokeColor=none;fillColor=none;fontSize=22;align=left;fontStyle=1;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="24" y="12" width="960" height="36" as="geometry"/></mxCell>
+<mxCell id="form" value="01   upload&#xa;UploadForm · 单个文件" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#EAF2FF;strokeColor=#3972C3;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="24" y="66" width="282" height="82" as="geometry"/></mxCell>
+<mxCell id="stage" value="02   stage_upload&#xa;分块暂存、累计字节" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#EAF2FF;strokeColor=#3972C3;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="369" y="66" width="282" height="82" as="geometry"/></mxCell>
+<mxCell id="prep" value="03   validate_content&#xa;prepare · 类型、策略、摘要" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#EAF2FF;strokeColor=#3972C3;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="714" y="66" width="282" height="82" as="geometry"/></mxCell>
+<mxCell id="commit" value="06   提交数据库&#xa;文件、检测、容量、审计" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#E0F6F2;strokeColor=#087B74;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="24" y="203" width="282" height="82" as="geometry"/></mxCell>
+<mxCell id="pub" value="05   publish&#xa;同文件系统移动原件" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#E0F6F2;strokeColor=#087B74;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="369" y="203" width="282" height="82" as="geometry"/></mxCell>
+<mxCell id="lock" value="04   _lock_space&#xa;复查目录、配额与重名" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#E0F6F2;strokeColor=#087B74;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="714" y="203" width="282" height="82" as="geometry"/></mxCell>
+<mxCell id="scan" value="07   需要后台扫描时&#xa;candidates → scan_one" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#FFF3DF;strokeColor=#B86A10;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="24" y="340" width="282" height="82" as="geometry"/></mxCell>
+<mxCell id="inspect" value="08   checked_content&#xa;指纹、引擎、提取与匹配" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#FFF3DF;strokeColor=#B86A10;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="369" y="340" width="282" height="82" as="geometry"/></mxCell>
+<mxCell id="recheck" value="09   复核后写回&#xa;文件锁与检测记录锁" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#E0F6F2;strokeColor=#087B74;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="714" y="340" width="282" height="82" as="geometry"/></mxCell>
+<mxCell id="deny" value="拒绝访问&#xa;待检、失败、隔离" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#FCEAED;strokeColor=#B64256;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="24" y="477" width="282" height="82" as="geometry"/></mxCell>
+<mxCell id="state" value="10   访问时重新判断&#xa;require_access 调用 state_for" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#F0ECFF;strokeColor=#7355BA;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="369" y="477" width="282" height="82" as="geometry"/></mxCell>
+<mxCell id="allow" value="按状态继续&#xa;授权、指定账号、风险确认" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#F0ECFF;strokeColor=#7355BA;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="714" y="477" width="282" height="82" as="geometry"/></mxCell>
+<mxCell id="edge0" edge="1" parent="1" source="form" target="stage" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#547089;"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="edge1" edge="1" parent="1" source="stage" target="prep" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#547089;"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="edge2" edge="1" parent="1" source="prep" target="lock" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#547089;"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="edge3" edge="1" parent="1" source="lock" target="pub" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#547089;"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="edge4" edge="1" parent="1" source="pub" target="commit" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#547089;"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="edge5" edge="1" parent="1" source="commit" target="scan" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#547089;"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="edge6" edge="1" parent="1" source="scan" target="inspect" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#547089;"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="edge7" edge="1" parent="1" source="inspect" target="recheck" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#547089;"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="edge8" edge="1" parent="1" source="recheck" target="state" style="exitX=0.18;exitY=1;entryX=0.8200000000000001;entryY=0;edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#547089;"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="edge9" edge="1" parent="1" source="state" target="deny" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#547089;"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="edge10" edge="1" parent="1" source="state" target="allow" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#547089;"><mxGeometry relative="1" as="geometry"/></mxCell>
+</root>
+</mxGraphModel>
+</diagram>
+<diagram id="delivery" name="04   交付单  /  从链接到两次独立的提交">
+<mxGraphModel grid="1" pageWidth="1020" pageHeight="613">
+<root>
+<mxCell id="0"/><mxCell id="1" parent="0"/>
+<mxCell id="title" value="04   交付单  /  从链接到两次独立的提交" style="text;strokeColor=none;fillColor=none;fontSize=22;align=left;fontStyle=1;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="24" y="12" width="960" height="36" as="geometry"/></mxCell>
+<mxCell id="make" value="01   create_link&#xa;接收人、版本、摘要" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#EAF2FF;strokeColor=#3972C3;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="24" y="66" width="282" height="82" as="geometry"/></mxCell>
+<mxCell id="enter" value="02   enter / unlock&#xa;会话持有证明、提取密码" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#EAF2FF;strokeColor=#3972C3;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="369" y="66" width="282" height="82" as="geometry"/></mxCell>
+<mxCell id="pre" value="03   _authorize_read&#xa;账号、内容、次数与确认" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#EAF2FF;strokeColor=#3972C3;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="714" y="66" width="282" height="82" as="geometry"/></mxCell>
+<mxCell id="auth" value="06   再次授权&#xa;复核版本、摘要与文件对象" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#E0F6F2;strokeColor=#087B74;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="24" y="203" width="282" height="82" as="geometry"/></mxCell>
+<mxCell id="lock" value="05   locked_link&#xa;文件 → 分享 → 交付单" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#E0F6F2;strokeColor=#087B74;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="369" y="203" width="282" height="82" as="geometry"/></mxCell>
+<mxCell id="read" value="04   事务外读取&#xa;保留句柄、计算 SHA-256" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#FFF3DF;strokeColor=#B86A10;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="714" y="203" width="282" height="82" as="geometry"/></mxCell>
+<mxCell id="release" value="07   _record_release&#xa;计次、首次放行、日志" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#E0F6F2;strokeColor=#087B74;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="24" y="340" width="282" height="82" as="geometry"/></mxCell>
+<mxCell id="send" value="08   FileResponse&#xa;提交后发送原件" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#EAF2FF;strokeColor=#3972C3;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="369" y="340" width="282" height="82" as="geometry"/></mxCell>
+<mxCell id="receive" value="09   receive · 单独 POST&#xa;接收人主动确认" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#F0ECFF;strokeColor=#7355BA;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="714" y="340" width="282" height="82" as="geometry"/></mxCell>
+<mxCell id="timeline" value="11   access_log&#xa;查看交付历史" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#EAF2FF;strokeColor=#3972C3;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="369" y="477" width="282" height="82" as="geometry"/></mxCell>
+<mxCell id="save" value="10   再次锁定并复核&#xa;首次签收时间与审计" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#F0ECFF;strokeColor=#7355BA;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="714" y="477" width="282" height="82" as="geometry"/></mxCell>
+<mxCell id="edge0" edge="1" parent="1" source="make" target="enter" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#547089;"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="edge1" edge="1" parent="1" source="enter" target="pre" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#547089;"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="edge2" edge="1" parent="1" source="pre" target="read" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#547089;"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="edge3" edge="1" parent="1" source="read" target="lock" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#547089;"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="edge4" edge="1" parent="1" source="lock" target="auth" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#547089;"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="edge5" edge="1" parent="1" source="auth" target="release" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#547089;"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="edge6" edge="1" parent="1" source="release" target="send" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#547089;"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="edge7" edge="1" parent="1" source="send" target="receive" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#547089;"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="edge8" edge="1" parent="1" source="receive" target="save" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#547089;"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="edge9" edge="1" parent="1" source="save" target="timeline" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#547089;"><mxGeometry relative="1" as="geometry"/></mxCell>
+</root>
+</mxGraphModel>
+</diagram>
+<diagram id="points" name="05   积分  /  两种操作如何识别重复提交">
+<mxGraphModel grid="1" pageWidth="1020" pageHeight="613">
+<root>
+<mxCell id="0"/><mxCell id="1" parent="0"/>
+<mxCell id="title" value="05   积分  /  两种操作如何识别重复提交" style="text;strokeColor=none;fillColor=none;fontSize=22;align=left;fontStyle=1;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="24" y="12" width="960" height="36" as="geometry"/></mxCell>
+<mxCell id="page" value="网页表单&#xa;points.views" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#EAF2FF;strokeColor=#3972C3;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="24" y="66" width="282" height="82" as="geometry"/></mxCell>
+<mxCell id="service" value="points.services&#xa;两种入口共用业务逻辑" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#EAF2FF;strokeColor=#3972C3;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="369" y="66" width="282" height="82" as="geometry"/></mxCell>
+<mxCell id="api" value="JSON 请求&#xa;config.api" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#EAF2FF;strokeColor=#3972C3;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="714" y="66" width="282" height="82" as="geometry"/></mxCell>
+<mxCell id="day" value="签到 · _credit_daily&#xa;锁账户，查上海当日流水" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#E0F6F2;strokeColor=#087B74;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="24" y="203" width="282" height="82" as="geometry"/></mxCell>
+<mxCell id="old" value="已有流水&#xa;返回原记录，created=False" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#F0ECFF;strokeColor=#7355BA;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="369" y="203" width="282" height="82" as="geometry"/></mxCell>
+<mxCell id="uuid" value="兑换 · redeem&#xa;锁账户，查本次请求 UUID" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#E0F6F2;strokeColor=#087B74;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="714" y="203" width="282" height="82" as="geometry"/></mxCell>
+<mxCell id="credit" value="首次签到&#xa;余额增加 10 分" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#E0F6F2;strokeColor=#087B74;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="24" y="340" width="282" height="82" as="geometry"/></mxCell>
+<mxCell id="ok" value="流水与审计一起提交&#xa;返回记录，created=True" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#E0F6F2;strokeColor=#087B74;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="369" y="340" width="282" height="82" as="geometry"/></mxCell>
+<mxCell id="debit" value="新请求 · 检查整包额度&#xa;检查余额是否足够" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#E0F6F2;strokeColor=#087B74;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="714" y="340" width="282" height="82" as="geometry"/></mxCell>
+<mxCell id="inc" value="满足条件 · increase_quota&#xa;扣 50 分，扩容 100 MiB" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#E0F6F2;strokeColor=#087B74;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="369" y="477" width="282" height="82" as="geometry"/></mxCell>
+<mxCell id="error" value="余额或整包额度不足&#xa;拒绝新兑换，API 返回 409" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#FCEAED;strokeColor=#B64256;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="714" y="477" width="282" height="82" as="geometry"/></mxCell>
+<mxCell id="edge0" edge="1" parent="1" source="page" target="service" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#547089;"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="edge1" edge="1" parent="1" source="api" target="service" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#547089;"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="edge2" edge="1" parent="1" source="service" target="day" style="exitX=0.18;exitY=1;entryX=0.8200000000000001;entryY=0;edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#547089;"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="edge3" edge="1" parent="1" source="service" target="uuid" style="exitX=0.8200000000000001;exitY=1;entryX=0.18;entryY=0;edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#547089;"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="edge4" edge="1" parent="1" source="day" target="old" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#547089;"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="edge5" edge="1" parent="1" source="uuid" target="old" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#547089;"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="edge6" edge="1" parent="1" source="day" target="credit" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#547089;"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="edge7" edge="1" parent="1" source="credit" target="ok" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#547089;"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="edge8" edge="1" parent="1" source="uuid" target="debit" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#547089;"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="edge9" edge="1" parent="1" source="debit" target="inc" style="exitX=0.18;exitY=1;entryX=0.8200000000000001;entryY=0;edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#547089;"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="edge10" edge="1" parent="1" source="inc" target="ok" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#547089;"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="edge11" edge="1" parent="1" source="debit" target="error" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;strokeWidth=2;strokeColor=#547089;"><mxGeometry relative="1" as="geometry"/></mxCell>
+</root>
+</mxGraphModel>
+</diagram>
+</mxfile>

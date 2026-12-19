@@ -142,7 +142,9 @@ sudo systemctl reload nginx
 生产环境使用本机 clamd 的 Unix 套接字与 Tesseract。以 Ubuntu 24.04 为例，部署时先安装组件，再按本文的 systemd 环境执行迁移。病毒库由 freshclam 更新，确认首次同步成功后启动 clamd。将 /etc/clamav/clamd.conf 的 StreamMaxLength 和 MaxFileSize 调至至少 50M，MaxScanSize 至少 100M，启用 AlertExceedsMax，确保 cloud-drive 账号可访问套接字。若 clamd 默认关闭版本查询，在本机套接字上启用 EnableVersionCommand，扫描器需要读取病毒库版本。部署目录使用 /opt/cloud-drive，私有文件留在 /var/lib/cloud-drive。
 
 ~~~bash
-sudo apt install clamav-daemon clamav-freshclam tesseract-ocr tesseract-ocr-chi-sim tesseract-ocr-eng
+sudo apt install clamav-daemon clamav-freshclam tesseract-ocr tesseract-ocr-chi-sim tesseract-ocr-eng poppler-utils
+/usr/bin/pdftoppm -v
+/usr/bin/tesseract --list-langs
 sudo usermod -aG clamav cloud-drive
 sudo systemctl enable --now clamav-freshclam
 sudo systemctl enable --now clamav-daemon
@@ -155,6 +157,10 @@ sudo journalctl -u cloud-drive-scan.service -n 30
 ~~~
 
 应用与任务使用相同的 DJANGO_SETTINGS_MODULE=config.settings.prod。默认 CLAMD_SOCKET=/run/clamav/clamd.ctl、CONTENT_OCR=1、OCR_LANG=chi_sim+eng。开发设置默认使用应用内的文本和图片基础校验。EXE、ZIP 和 Office 始终要求 clamd，PDF 需要后台提取文本。缺少扫描引擎时相关文件保持受限。
+
+PDF OCR 复用 `CONTENT_OCR`。生产默认开启，本地开发默认关闭。在 Linux 扫描环境检查上述两个命令和 `chi_sim`、`eng` 语言包。启用时，无文本页和含图片的页面经 Poppler 渲染后送入本机 Tesseract，纯文本页直接提取。未启用时仅解析文字层，无可提取文字的页面仍会隔离。图文混排中的图片需要启用 OCR 才能检查。扫描服务需能执行 `/usr/bin/pdftoppm` 与 `/usr/bin/tesseract`。
+
+部署本版前先安装依赖，将 `content_safety/lexicon/` 随代码发布，重启 Web 进程，并用相同配置运行扫描任务。词表和检测算法的版本变化会触发旧记录复检。可上传只包含合成地址“家庭住址：示例路123号”的扫描 PDF，等待检测后核对 `findings.address` 和 `private`，确认普通公开分享被拒。
 
 手动执行 `python manage.py scan_content --limit 50` 可处理一批文件。首次升级后的历史文件和策略版本变化的文件需复检后开放。定时器在上轮任务结束 30 秒后继续处理，优先处理未检测记录。失败后按 2 分钟起步退避，最长 6 小时。定时任务也会复核超过 24 小时的可用结果。运维人员可在隔离区手动发起复检。
 
