@@ -4,16 +4,22 @@ from pathlib import PurePath
 from django.core.exceptions import ValidationError
 from PIL import Image, UnidentifiedImageError
 
-from content_safety.policy import ARCHIVE, DOCX, EXECUTABLE, XLSX
+from content_safety.policy import ARCHIVE, DOCX, EXECUTABLE, OFFICE_MAIN_PARTS, PPTX, XLSX
 
 from .windows_case import ntfs_case_key_v1 as name_key
 
 
+TEXT_EXTENSIONS = (
+    ".txt", ".md", ".csv", ".log",
+    ".py", ".c", ".h", ".cc", ".cpp", ".cxx", ".hh", ".hpp", ".hxx",
+    ".cs", ".java", ".js", ".jsx", ".ts", ".tsx", ".go", ".rs", ".sql",
+    ".html", ".css", ".xml", ".json", ".yaml", ".yml", ".toml", ".ini",
+)
 TYPES = {
-    ".exe": EXECUTABLE, ".zip": ARCHIVE, ".docx": DOCX, ".xlsx": XLSX,
-    ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png",
-    ".txt": "text/plain", ".md": "text/plain", ".csv": "text/plain", ".log": "text/plain",
-    ".pdf": "application/pdf", ".mp4": "video/mp4",
+    ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".mp4": "video/mp4",
+    **dict.fromkeys(TEXT_EXTENSIONS, "text/plain"),
+    ".pdf": "application/pdf", ".docx": DOCX, ".xlsx": XLSX, ".pptx": PPTX,
+    ".zip": ARCHIVE, ".exe": EXECUTABLE,
 }
 PREVIEW_TYPES = {"image/jpeg", "image/png", "text/plain"}
 IMAGE_FORMATS = {"image/jpeg": "JPEG", "image/png": "PNG"}
@@ -129,7 +135,7 @@ def validate_content(path, kind, size):
                 source.seek(offset)
                 if source.read(4) != b"PE\0\0":
                     raise ValidationError("可执行文件头无效。")
-        elif kind in {ARCHIVE, DOCX, XLSX}:
+        elif kind == ARCHIVE or kind in OFFICE_MAIN_PARTS:
             from zipfile import is_zipfile
             if not is_zipfile(path):
                 raise ValidationError("压缩包或 Office 文件格式不匹配。")

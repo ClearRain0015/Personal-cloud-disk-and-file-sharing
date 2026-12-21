@@ -11,10 +11,10 @@ from . import antivirus, policy
 from .extract import MAX_TEXT
 from .inspection import fingerprint, inspect_path
 from .models import Scan, State
-from .policy import ARCHIVE, DOCX, EXECUTABLE, ORDER, XLSX
+from .policy import ARCHIVE, EXECUTABLE, OFFICE_MAIN_PARTS, ORDER
 
 
-REQUIRE_ENGINE = {EXECUTABLE, ARCHIVE, DOCX, XLSX}
+REQUIRE_ENGINE = {EXECUTABLE, ARCHIVE, *OFFICE_MAIN_PARTS}
 
 
 def prepare(path, kind, size, name, confirmed):

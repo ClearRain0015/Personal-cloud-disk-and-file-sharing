@@ -21,14 +21,18 @@ from .forms import MoveForm, NameForm, UploadForm
 from .listing import directory_listing, move_targets
 from .models import FileStatus, StoredFile
 from .upload_handlers import uploaded_name
-from .validators import IMAGE_FORMATS
+from .validators import IMAGE_FORMATS, TYPES
 
 
 @login_required
 @require_GET
 def browse(request, folder_id=None):
     context = directory_listing(request.user, folder_id, request.GET)
-    context.update(upload_max_bytes=settings.UPLOAD_MAX_BYTES, upload_max_files=settings.DATA_UPLOAD_MAX_NUMBER_FILES)
+    context.update(
+        upload_max_bytes=settings.UPLOAD_MAX_BYTES,
+        upload_max_files=settings.DATA_UPLOAD_MAX_NUMBER_FILES,
+        upload_extensions=tuple(TYPES),
+    )
     return render(request, "drive/browse.html", context)
 
 

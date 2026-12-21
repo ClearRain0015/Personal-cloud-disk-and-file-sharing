@@ -10,7 +10,7 @@ from django.conf import settings
 from PIL import Image
 from pypdf import PdfReader
 
-from .policy import ARCHIVE, DOCX, EXECUTABLE, XLSX
+from .policy import ARCHIVE, EXECUTABLE, OFFICE_MAIN_PARTS
 
 
 MAX_TEXT = 2_000_000
@@ -87,8 +87,7 @@ def archive_text(source, kind):
         members = archive.infolist()
         if len(members) > 200 or sum(item.file_size for item in members) > MAX_EXPANDED:
             raise Incomplete
-        required = {DOCX: "word/document.xml", XLSX: "xl/workbook.xml"}
-        if kind in required and required[kind] not in archive.namelist():
+        if kind in OFFICE_MAIN_PARTS and OFFICE_MAIN_PARTS[kind] not in archive.namelist():
             raise Incomplete
         for member in members:
             if member.is_dir():

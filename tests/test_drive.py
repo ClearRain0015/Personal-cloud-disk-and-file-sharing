@@ -18,7 +18,7 @@ from PIL import Image
 from audit.models import AuditLog, Event, Result
 from drive import services, storage
 from drive.models import FileStatus, Folder, StoredFile
-from drive.validators import file_name
+from drive.validators import TYPES, file_name
 
 
 User = get_user_model()
@@ -47,6 +47,38 @@ class DriveTests(PrivateStorageMixin, TestCase):
         return self.client.post(reverse("drive:upload", args=[(folder or self.root).pk]), {
             "file": SimpleUploadedFile(name, body, content_type=content_type),
         })
+
+    def test_project_files_are_offered_by_picker_and_uploaded_as_utf8_text(self):
+        folder = self.client.get(reverse("drive:folder", args=[self.root.pk]))
+        self.assertContains(folder, f'accept="{",".join(TYPES)}"')
+        examples = {
+            "示例.PY": "# 中文注释\nprint('hello')\n",
+            "main.c": "int main(void) { return 0; }\n",
+            "util.hpp": "#pragma once\n",
+            "settings.yml": "debug: false\n",
+            "index.html": "<h1>hello</h1>\n",
+        }
+        for name, text in examples.items():
+            with self.subTest(name=name):
+                data = text.encode("utf-8")
+                self.assertEqual(self.upload(name, data, content_type="application/octet-stream").status_code, 302)
+                stored = self.root.files.get(display_name=name)
+                self.assertEqual(stored.detected_type, "text/plain")
+                response = self.client.get(reverse("drive:download", args=[stored.pk]))
+                self.assertEqual(response["Content-Type"], "text/plain")
+                self.assertTrue(response["Content-Disposition"].startswith("attachment;"))
+                self.assertEqual(b"".join(response.streaming_content), data)
+        html = self.root.files.get(display_name="index.html")
+        preview = self.client.get(reverse("drive:detail", args=[html.pk]))
+        self.assertContains(preview, "&lt;h1&gt;hello&lt;/h1&gt;")
+        self.assertNotContains(preview, "<h1>hello</h1>")
+
+    def test_project_upload_rejects_invalid_text_and_unsupported_format(self):
+        for name, data in [("binary.py", b"\0not text"), ("legacy.c", b"\xff"),
+                           ("legacy.ppt", b"not allowed"), ("plain.pptx", b"not a zip")]:
+            with self.subTest(name=name):
+                self.assertEqual(self.upload(name, data).status_code, 400)
+        self.assertFalse(self.root.files.exists())
 
     def test_create_folder_in_root_and_reject_duplicate(self):
         url = reverse("drive:create_folder", args=[self.root.pk])

@@ -17,6 +17,12 @@ EXECUTABLE = "application/vnd.microsoft.portable-executable"
 ARCHIVE = "application/zip"
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+PPTX = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+OFFICE_MAIN_PARTS = {
+    DOCX: "word/document.xml",
+    XLSX: "xl/workbook.xml",
+    PPTX: "ppt/presentation.xml",
+}
 ORDER = [State.CLEAN, State.WARN, State.PRIVATE, State.BLOCK]
 
 

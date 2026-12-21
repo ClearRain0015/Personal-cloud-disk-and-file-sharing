@@ -5,8 +5,8 @@
     <label class="drop-zone">
       {% include 'icon.html' with name='CloudUpload' only %}<strong id="chosen">点击或拖放文件，可多选</strong>
       <span>每批最多 {{ upload_max_files }} 个，合计不超过 {{ upload_max_bytes|filesizeformat }}</span>
-      <span>JPG、PNG、MP4、TXT、MD、CSV、LOG、PDF、DOCX、XLSX、ZIP、EXE</span>
-      <input type="file" id="upload-file" name="file" accept=".jpg,.jpeg,.png,.mp4,.txt,.md,.csv,.log,.pdf,.docx,.xlsx,.zip,.exe"
+      <span>JPG、PNG、MP4、PDF、DOCX、XLSX、PPTX、ZIP、EXE，以及 UTF-8 文本与源码（如 TXT、PY、C、CPP）</span>
+      <input type="file" id="upload-file" name="file" accept="{{ upload_extensions|join:',' }}"
              data-max-files="{{ upload_max_files }}" data-max-bytes="{{ upload_max_bytes }}" multiple required>
     </label>
     <p id="upload-error" role="alert" hidden></p>

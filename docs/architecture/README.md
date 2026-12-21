@@ -269,7 +269,7 @@ GET /drive/
 | 5 | `atomic(durable=True) → _lock_space → owned_folder` | 取得用量行锁后再算剩余空间，复查目录和重名。两次并发上传无法同时花掉同一份可用空间 |
 | 6 | [publish](../../drive/storage.py#L52) → `StoredFile.save → Scan.save → space.save → record` | 暂存与正式目录在同一文件系统，使用 `os.replace` 移动原件。写入元数据、检测、用量与审计，成功后重定向回目录 |
 
-默认单个文件 50 MiB，每个请求限 1 个文件，个人初始配额 1 GiB。Nginx 模板限制整份请求 52 MiB，包含表单封装。支持 JPG/JPEG、PNG、TXT、PDF、DOCX、XLSX、ZIP、EXE。前端拖放规则与服务端检查各自执行。
+默认每批合计 50 MiB、最多 30 个文件，个人初始配额 1 GiB。Nginx 模板限制整份请求 52 MiB，包含表单封装。支持 JPEG、PNG、MP4、PDF、DOCX、XLSX、PPTX、ZIP、EXE 和白名单中的 UTF-8 文本、源码及配置文件。前端选择器的格式列表由后端白名单生成，实际校验在服务端执行。
 
 **故障窗口。** 数据库回滚只覆盖数据库操作。`stage_upload` 在 `finally` 清理暂存路径，上传流程对已发布但写入未完成的对象尝试补偿删除。突然掉电或提交结果不明可能留下孤儿对象，因此还要有离线核对与清理。
 

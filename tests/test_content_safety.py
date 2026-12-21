@@ -249,6 +249,40 @@ class ContentTests(PrivateStorageMixin, TestCase):
             self.scan()
             self.assertEqual(self.state(file), State.BLOCK)
 
+    def test_pptx_uses_scan_and_checks_slide_text(self):
+        data = io.BytesIO()
+        with ZipFile(data, "w") as writer:
+            writer.writestr("ppt/presentation.xml", "<presentation/>")
+            writer.writestr("ppt/slides/slide1.xml", "<slide><text>private@example.org</text></slide>")
+        file = upload(self.client, self.root, "briefing.PPTX", data.getvalue())
+        self.assertEqual(file.detected_type, policy.PPTX)
+        self.assertEqual(self.state(file), State.PENDING)
+        self.assertEqual(self.client.get(reverse("drive:download", args=[file.pk])).status_code, 404)
+        with patch("content_safety.antivirus.version", return_value="test/1"), \
+             patch("content_safety.antivirus.infected", return_value=False) as scanner:
+            self.scan()
+        scanner.assert_called_once()
+        self.assertEqual(self.state(file), State.PRIVATE)
+
+    def test_clean_pptx_can_be_downloaded_as_an_attachment(self):
+        data = archive("ppt/presentation.xml", "<presentation/>")
+        file = upload(self.client, self.root, "slides.pptx", data)
+        with patch("content_safety.antivirus.version", return_value="test/1"), \
+             patch("content_safety.antivirus.infected", return_value=False):
+            self.scan()
+        self.assertEqual(self.state(file), State.CLEAN)
+        response = self.client.get(reverse("drive:download", args=[file.pk]))
+        self.assertEqual(response["Content-Type"], policy.PPTX)
+        self.assertTrue(response["Content-Disposition"].startswith("attachment;"))
+        self.assertEqual(b"".join(response.streaming_content), data)
+
+    def test_pptx_rejects_archive_without_presentation_part(self):
+        file = upload(self.client, self.root, "fake.pptx", archive("a.txt", "not a presentation"))
+        with patch("content_safety.antivirus.version", return_value="test/1"), \
+             patch("content_safety.antivirus.infected", return_value=False):
+            self.scan()
+        self.assertEqual(self.state(file), State.BLOCK)
+
     @override_settings(CONTENT_OCR=True)
     def test_image_ocr(self):
         data = io.BytesIO()

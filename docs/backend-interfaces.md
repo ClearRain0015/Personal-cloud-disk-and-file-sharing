@@ -219,7 +219,14 @@ HTTP 表中列的是业务用法。Django 通用页面可额外处理 HEAD/OPTIO
 | POST `/drive/file/{file_id}/purge/` | `drive:purge` | 空正文表单。对象为回收站文件。 | `302 → /drive/trash/`。文件进入清理流程，物理删除完成后返还配额。 |
 | POST `/drive/file/{file_id}/delete/` | `drive:delete` | 空正文表单。对象为可用文件。 | `302` 回原目录，直接进入永久清理流程。常规可撤回操作使用 `trash` 路由。 |
 
-上传默认每批 50 MiB、个人配额 1 GiB。支持 `.jpg`、`.jpeg`、`.png`、`.mp4`、`.txt`、`.md`、`.csv`、`.log`、`.pdf`、`.docx`、`.xlsx`、`.zip`、`.exe`，后端按扩展名和内容校验，文本须为 UTF-8，图片最多 2,000 万像素。重命名和移动会检查目标目录内文件重名。用于上传的物理存储键由服务器管理，前端只使用文件 UUID。开发和生产配置入口见[部署手册](deployment.md)。
+上传默认每批 50 MiB、个人配额 1 GiB。后端按扩展名（不区分大小写）和内容校验，支持以下格式：
+
+- 图片与视频：`.jpg`、`.jpeg`、`.png`、`.mp4`；图片最多 2,000 万像素。
+- 文档与归档：`.pdf`、`.docx`、`.xlsx`、`.pptx`、`.zip`、`.exe`；上传 EXE 须确认来源。PPTX 使用与 Word、Excel 一致的后台安全扫描流程，不提供幻灯片预览。
+- UTF-8 文本：`.txt`、`.md`、`.csv`、`.log`。
+- UTF-8 源码与配置：`.py`、`.c`、`.h`、`.cc`、`.cpp`、`.cxx`、`.hh`、`.hpp`、`.hxx`、`.cs`、`.java`、`.js`、`.jsx`、`.ts`、`.tsx`、`.go`、`.rs`、`.sql`、`.html`、`.css`、`.xml`、`.json`、`.yaml`、`.yml`、`.toml`、`.ini`。按 `text/plain` 存储类型及预览，不执行、不渲染为网页。
+
+重命名和移动会检查目标目录内文件重名。用于上传的物理存储键由服务器管理，前端只使用文件 UUID。开发和生产配置入口见[部署手册](deployment.md)。
 
 上传、文件改名和新建文件夹按本机 Windows 11（NTFS、默认不区分大小写）实测的普通名称规则处理。名称最长 255 个 UTF-16 单元（含扩展名），保留原字符，不做 Unicode 归一化。中文全角冒号、组合字符、表情和零宽连接符均可使用；拒绝 Windows 禁用的半角字符 `\ / : * ? " < > |`、U+0000 至 U+001F、末尾半角空格或英文句点，以及单独的 `NUL`。本机可正常创建的 `NUL.txt`、`COM1.txt` 等不再被历史设备名名单拦截；这些名称在旧版 Windows 上下载时可能需要另存为其他名称。不涵盖扩展路径或目录大小写敏感模式。敏感词、扩展名白名单、容量和文件内容安全审核照旧。
 
@@ -390,7 +397,7 @@ request_id=7aff9ef8-0486-4fc3-92c3-97b8d54430a1&recipient=assistant&permission=d
 <form method="post" enctype="multipart/form-data" action="{% url 'drive:upload' folder.pk %}">
   {% csrf_token %}
   <label for="file">选择文件</label>
-  <input id="file" type="file" name="file" accept=".jpg,.jpeg,.png,.mp4,.txt,.md,.csv,.log,.pdf,.docx,.xlsx,.zip,.exe" multiple required>
+  <input id="file" type="file" name="file" accept="{{ upload_extensions|join:',' }}" multiple required>
   <label><input type="checkbox" name="confirm_executable"> 上传 EXE 时确认来源可信</label>
   <button type="submit">上传</button>
 </form>
