@@ -164,17 +164,25 @@ if (upload) {
   const confirmExe = one('[name=confirm_executable]');
   const initial = chosen.textContent;
   function select(message = '') {
-    const file = input.files[0];
-    chosen.textContent = file ? file.name : initial;
+    const files = Array.from(input.files);
+    const total = files.reduce((sum, file) => sum + file.size, 0);
+    if (files.length > Number(input.dataset.maxFiles)) message = '所选文件过多，请分批上传。';
+    if (total > Number(input.dataset.maxBytes)) message = '文件总大小超过限制，请分批上传。';
+    input.setCustomValidity(message);
+    chosen.textContent = files.length > 1 ? `已选择 ${files.length} 个文件` : files[0]?.name || initial;
     error.hidden = !message;
     error.textContent = message;
     confirmExe.checked = false;
-    confirmExe.required = !!file && /\.exe$/i.test(file.name);
+    confirmExe.required = files.some(file => /\.exe$/i.test(file.name.trim()));
     confirmExe.parentElement.hidden = !confirmExe.required;
-    one('.drop-zone').classList.toggle('selected', !!file);
+    one('.drop-zone').classList.toggle('selected', files.length > 0);
   }
   input.addEventListener('change', () => select());
-  upload.addEventListener('close', () => { input.value = ''; select(); });
+  upload.addEventListener('close', () => {
+    if (upload.open) return;
+    input.value = '';
+    select();
+  });
   one('form', upload).addEventListener('submit', () => {
     const submit = one('[type=submit]', upload);
     submit.disabled = true;
@@ -202,9 +210,9 @@ if (upload) {
     if (one('dialog[open]:not(#upload)')) return;
     if (!upload.open) upload.showModal();
     const files = event.dataTransfer.files;
-    if (files.length !== 1 || event.dataTransfer.items[0]?.webkitGetAsEntry?.()?.isDirectory) {
+    if (!files.length || Array.from(event.dataTransfer.items).some(item => item.webkitGetAsEntry?.()?.isDirectory)) {
       input.value = '';
-      select('请一次选择一个文件。');
+      select('请选择文件，暂不支持上传文件夹。');
       return;
     }
     input.files = files;

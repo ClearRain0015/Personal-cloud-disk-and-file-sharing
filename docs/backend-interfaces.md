@@ -190,7 +190,7 @@ HTTP 表中列的是业务用法。Django 通用页面可额外处理 HEAD/OPTIO
 | 方法和路径 | URL 名称 | 权限及输入 | 响应 |
 | --- | --- | --- | --- |
 | GET `/` | `home` | 任意 | `302 → /drive/` |
-| GET、POST `/account/register/` | `accounts:register` | `DRIVE_PUBLIC_REGISTRATION=1` 时向访客开放。关闭返回 `404`，已登录且开启时跳回网盘。每 IP 每 10 分钟最多提交 10 次，超出返回 `429`。POST `username`、`password1`、`password2`，可选 `email`。用户名最长 150 字符。两次密码一致，密码至少 10 字符，遵循 Django 密码校验。 | GET `200` 表单。注册成功 `302 → /account/login/`，校验失败 `200` 表单错误。 |
+| GET、POST `/account/register/` | `accounts:register` | `DRIVE_PUBLIC_REGISTRATION=1` 时向访客开放。关闭返回 `404`，已登录且开启时跳回网盘。每 IP 每 10 分钟最多提交 10 次，超出返回 `429`。POST `username`、`password1`、`password2`，可选 `email`。基础用户名最长 141 字符，可重名。系统附加全站唯一的 `#` 和 4 位随机数字，碰撞多次后扩为 6 或 8 位。注册和改密均要求至少 10 位，仅允许英文大写字母、小写字母、数字、特殊符号（`@_-!/`），每类至少一位，并保留 Django 的相似度和常见密码检查。 | GET `200` 表单。注册成功 `302 → /account/login/`，提示用于登录和接收分享的完整用户名。校验失败 `200` 表单错误。 |
 | GET、POST `/account/login/` | `accounts:login` | 任意。POST `username`、`password`，可选 `next`；GET 也可携带 `next`。 | GET `200` 表单。成功 `302` 到安全的 `next` 或 `/`；失败 `200` 表单错误；应用限流 `429`，含 `Retry-After: 900`。 |
 | POST `/account/logout/` | `accounts:logout` | 当前会话，可选 `next`。 | 清理会话，通常 `302 → /account/login/`。有效的 `next` 可指定同站跳转。 |
 | GET、POST `/account/profile/` | `accounts:profile` | 已登录。POST `first_name`、`last_name`、`email`，均可为空，姓名各最长 150 字符。 | GET `200` 本人表单。保存成功 `302` 回资料页，错误 `200` 表单。 |
@@ -206,7 +206,7 @@ HTTP 表中列的是业务用法。Django 通用页面可额外处理 HEAD/OPTIO
 | GET `/drive/folder/{folder_id}/` | `drive:folder` | 同上。 | `200` 指定目录或搜索结果。 |
 | POST `/drive/folder/{folder_id}/create/` | `drive:create_folder` | `name`，最长 180 字符，在该父目录下子文件夹重名时失败。 | 成功 `302` 回父目录。校验错误 `400` 表单。 |
 | POST `/drive/folder/{folder_id}/delete/` | `drive:delete_folder` | 空正文表单。操作对象为非根空目录。 | 成功 `302` 到父目录。目录非空或为根目录时 `302` 回原目录，附错误提示。 |
-| POST `/drive/folder/{folder_id}/upload/` | `drive:upload` | multipart 字段 `file`，一次 1 个文件。EXE 需 `confirm_executable=on`。每账号每 10 分钟最多提交 30 次，超出返回 `429`。 | 成功 `302` 回该目录。表单或内容校验错误 `400`；上传处理器拦截过大文件时 `302` 回目录并提示，反代请求体限制可能先返回 `413`。 |
+| POST `/drive/folder/{folder_id}/upload/` | `drive:upload` | multipart 重复字段 `file`，一次 1 至 30 个文件。EXE 需 `confirm_executable=on`。每账号每 10 分钟最多提交 30 次，超出返回 `429`。 | 成功 `302` 回该目录。单文件校验错误返回 `400`。批量按顺序逐个校验并保存，`302` 回目录显示成功数和失败原因。请求超过总大小限制时整批拒绝并跳回目录，反代可能先返回 `413`。 |
 | GET `/drive/file/{file_id}/` | `drive:detail` | 本人正常文件。 | `200` 详情页。UTF-8 文本最多显示 262,144 个字符，按纯文本转义。待检、检测失败或阻断时不返回预览内容。跨账号或回收站文件 `404`。 |
 | GET `/drive/file/{file_id}/image/` | `drive:image` | 本人可访问的 JPEG 或 PNG。 | `200 image/png`，长边最多 1400 像素，重新编码。无权访问、检测未通过或类型不符返回 `404`。 |
 | GET、POST `/drive/file/{file_id}/download/` | `drive:download` | 可用文件。 | `200` 附件流或确认页。文件不可访问或内容缺失时 `404`。 |
@@ -219,7 +219,7 @@ HTTP 表中列的是业务用法。Django 通用页面可额外处理 HEAD/OPTIO
 | POST `/drive/file/{file_id}/purge/` | `drive:purge` | 空正文表单。对象为回收站文件。 | `302 → /drive/trash/`。文件进入清理流程，物理删除完成后返还配额。 |
 | POST `/drive/file/{file_id}/delete/` | `drive:delete` | 空正文表单。对象为可用文件。 | `302` 回原目录，直接进入永久清理流程。常规可撤回操作使用 `trash` 路由。 |
 
-上传默认单文件 50 MiB、个人配额 1 GiB。支持 `.jpg`、`.jpeg`、`.png`、`.txt`、`.md`、`.csv`、`.log`、`.pdf`、`.docx`、`.xlsx`、`.zip`、`.exe`，后端按扩展名和内容校验，文本须为 UTF-8，图片最多 2,000 万像素。重命名和移动会检查目标目录内文件重名。用于上传的物理存储键由服务器管理，前端只使用文件 UUID。开发和生产配置入口见[部署手册](deployment.md)。
+上传默认每批 50 MiB、个人配额 1 GiB。支持 `.jpg`、`.jpeg`、`.png`、`.mp4`、`.txt`、`.md`、`.csv`、`.log`、`.pdf`、`.docx`、`.xlsx`、`.zip`、`.exe`，后端按扩展名和内容校验，文本须为 UTF-8，图片最多 2,000 万像素。重命名和移动会检查目标目录内文件重名。用于上传的物理存储键由服务器管理，前端只使用文件 UUID。开发和生产配置入口见[部署手册](deployment.md)。
 
 `page` 和 `directories` 使用 Django `Paginator.get_page()`。无法解析的页码取第一页，越界页码取最后一页。
 
@@ -388,7 +388,7 @@ request_id=7aff9ef8-0486-4fc3-92c3-97b8d54430a1&recipient=assistant&permission=d
 <form method="post" enctype="multipart/form-data" action="{% url 'drive:upload' folder.pk %}">
   {% csrf_token %}
   <label for="file">选择文件</label>
-  <input id="file" type="file" name="file" accept=".jpg,.jpeg,.png,.txt,.md,.csv,.log,.pdf,.docx,.xlsx,.zip,.exe" required>
+  <input id="file" type="file" name="file" accept=".jpg,.jpeg,.png,.mp4,.txt,.md,.csv,.log,.pdf,.docx,.xlsx,.zip,.exe" multiple required>
   <label><input type="checkbox" name="confirm_executable"> 上传 EXE 时确认来源可信</label>
   <button type="submit">上传</button>
 </form>

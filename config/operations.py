@@ -31,6 +31,12 @@ class OperationsSite(AdminSite):
 
 
 class OperationsUserAdmin(UserAdmin):
+    def get_readonly_fields(self, request, obj=None):
+        # Django's editable username field rejects the system-assigned '#'.
+        if obj and "#" in obj.username:
+            return ("username",)
+        return super().get_readonly_fields(request, obj)
+
     def has_module_permission(self, request):
         return request.user.is_superuser
 

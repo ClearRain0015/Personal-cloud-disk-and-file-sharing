@@ -7,6 +7,7 @@
   <h1>{% if login_page %}登录{% else %}{{ title }}{% endif %}</h1>
   {% if profile %}<p class="subtle">{{ user.username }} · <a href="{% url 'accounts:password' %}">修改密码</a></p>{% endif %}
   {% if notice %}<p class="notice error" role="alert">{{ notice }}</p>{% endif %}
+  {% if login_page %}<p class="subtle">如果用户名带有 # 后缀，请一并输入。</p>{% endif %}
   <form method="post">
     {% csrf_token %}
     {{ form.as_p }}

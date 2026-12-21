@@ -1,5 +1,6 @@
 from uuid import UUID
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
@@ -25,7 +26,9 @@ from .validators import IMAGE_FORMATS
 @login_required
 @require_GET
 def browse(request, folder_id=None):
-    return render(request, "drive/browse.html", directory_listing(request.user, folder_id, request.GET))
+    context = directory_listing(request.user, folder_id, request.GET)
+    context.update(upload_max_bytes=settings.UPLOAD_MAX_BYTES, upload_max_files=settings.DATA_UPLOAD_MAX_NUMBER_FILES)
+    return render(request, "drive/browse.html", context)
 
 
 @login_required
@@ -66,21 +69,36 @@ def upload(request, folder_id=None):
         return HttpResponse("上传请求过多，请稍后再试。", status=429, headers={"Retry-After": "600"})
     if folder_id is None:
         folder_id = services.ensure_space(request.user).root_folder_id
-    form = UploadForm(request.POST, request.FILES)
+    files = request.FILES.getlist("file")
     if getattr(request, "file_too_large", False):
-        messages.error(request, "文件超过单次上传大小限制。")
+        messages.error(request, "文件总大小超过单次上传限制，本次未上传任何文件。")
         return redirect("drive:folder", folder_id=folder_id)
-    if form.is_valid():
-        try:
-            stored = services.upload_file(request, folder_id, form.cleaned_data["file"],
-                                          confirmed=form.cleaned_data["confirm_executable"])
-            messages.success(request, f"文件已上传。检测状态为{stored.safety.get_state_display()}。")
-            return redirect("drive:folder", folder_id=folder_id)
-        except ValidationError as exc:
-            form.add_error("file", exc)
-    return render(request, "drive/form.html", {
-        "title": "上传文件", "form": form, "action": "上传", "back": folder_id, "upload": True,
-    }, status=400)
+    errors = []
+    for item in files or [None]:
+        form = UploadForm(request.POST, {"file": item})
+        if form.is_valid():
+            try:
+                stored = services.upload_file(request, folder_id, form.cleaned_data["file"],
+                                              confirmed=form.cleaned_data["confirm_executable"])
+            except ValidationError as exc:
+                form.add_error("file", exc)
+            else:
+                if len(files) == 1:
+                    messages.success(request, f"文件已上传。检测状态为{stored.safety.get_state_display()}。")
+                    return redirect("drive:folder", folder_id=folder_id)
+                continue
+        if len(files) <= 1:
+            return render(request, "drive/form.html", {
+                "title": "上传文件", "form": form, "action": "上传", "back": folder_id, "upload": True,
+            }, status=400)
+        errors.append(f"{item.name}（{form.errors['file'][0]}）")
+
+    summary = f"已上传 {len(files) - len(errors)}/{len(files)} 个文件。"
+    if errors:
+        messages.error(request, summary + "未上传：" + "、".join(errors))
+    else:
+        messages.success(request, summary)
+    return redirect("drive:folder", folder_id=folder_id)
 
 
 @login_required

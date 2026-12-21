@@ -1,4 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
+from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Barrier
@@ -10,6 +11,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connections
 from django.test import RequestFactory, TestCase, TransactionTestCase, override_settings
 from django.urls import reverse
+from PIL import Image
 
 from audit.models import AuditLog, Event, Result
 from drive import services, storage
@@ -71,6 +73,69 @@ class DriveTests(PrivateStorageMixin, TestCase):
         self.assertNotEqual(storage.object_path(stored.storage_key).name, stored.display_name)
         self.space.refresh_from_db()
         self.assertEqual(self.space.used_bytes, 5)
+
+    @override_settings(CLAMD_SOCKET="", CONTENT_OCR=False)
+    def test_batch_upload_images_and_video(self):
+        def box(tag, data):
+            return (len(data) + 8).to_bytes(4, "big") + tag + data
+
+        photo = BytesIO()
+        Image.new("RGB", (2, 2)).save(photo, format="PNG")
+        handler = box(b"hdlr", bytes(8) + b"vide" + bytes(12))
+        video = (box(b"ftyp", b"isom" + bytes(4)) + box(b"mdat", b"sample")
+                 + box(b"moov", box(b"trak", box(b"mdia", handler))))
+        files = [SimpleUploadedFile("one.png", photo.getvalue()), SimpleUploadedFile("clip.MP4", video),
+                 SimpleUploadedFile("two.png", photo.getvalue())]
+        response = self.client.post(reverse("drive:upload", args=[self.root.pk]), {"file": files}, follow=True)
+        self.assertContains(response, "已上传 3/3")
+        self.assertContains(response, "multiple required")
+        self.assertEqual(self.root.files.count(), 3)
+        self.assertEqual(AuditLog.objects.filter(event=Event.FILE_UPLOAD).count(), 3)
+        self.space.refresh_from_db()
+        self.assertEqual(self.space.used_bytes, 2 * len(photo.getvalue()) + len(video))
+        stored = StoredFile.objects.get(detected_type="video/mp4")
+        response = self.client.get(reverse("drive:download", args=[stored.pk]))
+        self.assertEqual(b"".join(response.streaming_content), video)
+        for content in [b"not video", video[:-1], video.replace(b"vide", b"soun")]:
+            with self.subTest(content=content):
+                self.assertEqual(self.upload("fake.mp4", content).status_code, 400)
+
+    def test_batch_reports_each_failure_and_continues_on_legacy_route(self):
+        exe = b"MZ" + bytes(58) + (64).to_bytes(4, "little") + b"PE" + bytes(30)
+        files = [SimpleUploadedFile("one.txt", b"abc"), SimpleUploadedFile("ONE.txt", b"duplicate"),
+                 SimpleUploadedFile("bad.png", b"bad"), SimpleUploadedFile("empty.txt", b""),
+                 SimpleUploadedFile("tool.EXE", exe), SimpleUploadedFile("two.txt", b"xyz")]
+        response = self.client.post("/files/upload/", {"file": files}, follow=True)
+        self.assertContains(response, "已上传 2/6")
+        for name in ["ONE.txt", "bad.png", "empty.txt", "tool.EXE"]:
+            self.assertContains(response, name)
+        self.assertSetEqual(set(self.root.files.values_list("display_name", flat=True)), {"one.txt", "two.txt"})
+        self.space.refresh_from_db()
+        self.assertEqual(self.space.used_bytes, 6)
+
+    @override_settings(UPLOAD_MAX_BYTES=5)
+    def test_request_limit_rejects_whole_batch_before_publication(self):
+        files = [SimpleUploadedFile("one.txt", b"abc"), SimpleUploadedFile("two.txt", b"def")]
+        response = self.client.post("/files/upload/", {"file": files}, follow=True)
+        self.assertContains(response, "文件总大小超过")
+        self.assertFalse(StoredFile.objects.exists())
+
+    def test_too_many_files_rejected_before_publication(self):
+        files = [SimpleUploadedFile(f"{index}.txt", b"x") for index in range(31)]
+        response = self.client.post("/files/upload/", {"file": files})
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(StoredFile.objects.exists())
+
+    def test_each_batch_item_respects_remaining_quota(self):
+        self.space.quota_bytes = 4
+        self.space.save()
+        files = [SimpleUploadedFile("a.txt", b"abc"), SimpleUploadedFile("b.txt", b"def"),
+                 SimpleUploadedFile("c.txt", b"g")]
+        response = self.client.post("/files/upload/", {"file": files}, follow=True)
+        self.assertContains(response, "空间不足")
+        self.assertSetEqual(set(self.root.files.values_list("display_name", flat=True)), {"a.txt", "c.txt"})
+        self.space.refresh_from_db()
+        self.assertEqual(self.space.used_bytes, 4)
 
     def test_owner_downloads_as_attachment(self):
         self.upload()

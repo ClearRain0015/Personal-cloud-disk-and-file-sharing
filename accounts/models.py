@@ -1,4 +1,10 @@
+from django.conf import settings
 from django.db import models
+
+
+class UsernameSuffix(models.Model):
+    suffix = models.CharField(max_length=8, primary_key=True)
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
 
 
 class AttemptBucket(models.Model):

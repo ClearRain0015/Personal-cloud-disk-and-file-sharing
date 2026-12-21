@@ -4,7 +4,8 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.auth.views import LoginView, LogoutView, PasswordChangeView
-from django.db import IntegrityError, transaction
+from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.http import Http404
 from django.shortcuts import redirect
 from django.urls import reverse_lazy
@@ -41,19 +42,17 @@ class RegisterView(CreateView):
             self.object = None
             context = self.get_context_data(form=self.form_class(), notice="注册请求过多，请稍后再试。")
             return self.render_to_response(context, status=429, headers={"Retry-After": "600"})
-        try:
-            return super().post(request, *args, **kwargs)
-        except IntegrityError:
-            form = self.get_form()
-            if form.is_valid() or "username" not in form.errors:
-                raise
-            return self.form_invalid(form)
+        return super().post(request, *args, **kwargs)
 
     @transaction.atomic
     def form_valid(self, form):
-        response = super().form_valid(form)
+        try:
+            response = super().form_valid(form)
+        except ValidationError as exc:
+            form.add_error("username", exc)
+            return self.form_invalid(form)
         record(self.request, Event.REGISTER, actor=self.object)
-        messages.success(self.request, "账号已创建，请登录。")
+        messages.success(self.request, f"账号已创建，请记住并使用完整用户名 {self.object.username} 登录。")
         return response
 
 

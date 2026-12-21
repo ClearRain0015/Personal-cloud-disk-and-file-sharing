@@ -17,7 +17,7 @@ class ShareForm(forms.Form):
                                        required=False, help_text="留空表示不限次。")
 
     recipient = forms.CharField(label="指定接收账号", max_length=150, required=False,
-                                help_text="填写用户名。留空时开放给持有链接的访客。")
+                                help_text="填写完整用户名（含已有的 # 后缀）。留空时开放给持有链接的访客。")
 
     require_receipt = forms.BooleanField(
         label="创建交付单，要求接收人签收", required=False,

@@ -13,7 +13,7 @@ TYPES = {
     ".exe": EXECUTABLE, ".zip": ARCHIVE, ".docx": DOCX, ".xlsx": XLSX,
     ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png",
     ".txt": "text/plain", ".md": "text/plain", ".csv": "text/plain", ".log": "text/plain",
-    ".pdf": "application/pdf",
+    ".pdf": "application/pdf", ".mp4": "video/mp4",
 }
 PREVIEW_TYPES = {"image/jpeg", "image/png", "text/plain"}
 IMAGE_FORMATS = {"image/jpeg": "JPEG", "image/png": "PNG"}
@@ -39,6 +39,56 @@ def expected_type(name):
     return kind
 
 
+def validate_mp4(source, size):
+    """Check container bounds and a video track without decoding media data."""
+    invalid = ValidationError("文件内容与 MP4 视频格式不匹配。")
+    remaining = 4096
+
+    def boxes(start, end):
+        nonlocal remaining
+        while start < end:
+            remaining -= 1
+            if remaining < 0 or end - start < 8:
+                raise invalid
+            source.seek(start)
+            length = int.from_bytes(source.read(4), "big")
+            tag = source.read(4)
+            if length == 1:
+                length = int.from_bytes(source.read(8), "big")
+            elif length == 0:
+                length = end - start
+            start += length
+            if not source.tell() <= start <= end:
+                raise invalid
+            yield tag, source.tell(), start
+
+    def has_video_track(start, end, path):
+        for tag, payload, limit in boxes(start, end):
+            if tag != path[0]:
+                continue
+            if len(path) > 1:
+                if has_video_track(payload, limit, path[1:]):
+                    return True
+            elif limit - payload >= 24:
+                source.seek(payload + 8)
+                if source.read(4) == b"vide":
+                    return True
+        return False
+
+    top = boxes(0, size)
+    tag, start, end = next(top)
+    if tag != b"ftyp" or end - start < 8 or (end - start) % 4:
+        raise invalid
+    media = video = False
+    for tag, start, end in top:
+        if tag == b"mdat" and end > start:
+            media = True
+        if tag == b"moov":
+            video |= has_video_track(start, end, (b"trak", b"mdia", b"hdlr"))
+    if not media or not video:
+        raise invalid
+
+
 def validate_content(path, kind, size):
     if size == 0:
         raise ValidationError("请选择非空文件。")
@@ -51,6 +101,9 @@ def validate_content(path, kind, size):
                 image.verify()
             with Image.open(path, formats=[IMAGE_FORMATS[kind]]) as image:
                 image.load()
+        elif kind == "video/mp4":
+            with path.open("rb") as source:
+                validate_mp4(source, size)
         elif kind == EXECUTABLE:
             with path.open("rb") as source:
                 header = source.read(64)

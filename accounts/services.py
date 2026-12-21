@@ -1,11 +1,36 @@
+import secrets
 from datetime import datetime, timezone
 from enum import Enum
 
-from django.db import transaction
+from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
+from django.db import IntegrityError, transaction
 from django.utils.crypto import salted_hmac
 from django.utils.timezone import now
 
-from .models import AttemptBucket
+from .models import AttemptBucket, UsernameSuffix
+
+
+def save_registered_user(user):
+    base = user.username
+    # Grow the namespace when four-digit suffixes become crowded.
+    for width in (4, 6, 8):
+        for _ in range(5):
+            suffix = str(secrets.randbelow(10 ** width)).zfill(width)
+            if get_user_model().objects.filter(username__endswith="#" + suffix).exists():
+                continue
+            user.username = f"{base}#{suffix}"
+            try:
+                with transaction.atomic():
+                    user.save(force_insert=True)
+                    UsernameSuffix.objects.create(suffix=suffix, user=user)
+                return
+            except IntegrityError:
+                # Another registration may have claimed the suffix concurrently.
+                if not UsernameSuffix.objects.filter(pk=suffix).exists():
+                    raise
+                user.pk = None
+    raise ValidationError("暂时无法分配用户名后缀，请稍后重试。")
 
 
 class AttemptDecision(Enum):

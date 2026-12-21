@@ -3,12 +3,14 @@
     {% csrf_token %}
     <div class="heading"><h2 id="upload-title">上传文件</h2><button type="button" class="icon-btn" data-close aria-label="关闭">{% include 'icon.html' with name='X' only %}</button></div>
     <label class="drop-zone">
-      {% include 'icon.html' with name='CloudUpload' only %}<strong id="chosen">点击选择文件，或拖放到这里</strong>
-      <span>JPG、PNG、TXT、MD、CSV、LOG、PDF、DOCX、XLSX、ZIP、EXE</span>
-      <input type="file" id="upload-file" name="file" accept=".jpg,.jpeg,.png,.txt,.md,.csv,.log,.pdf,.docx,.xlsx,.zip,.exe" required>
+      {% include 'icon.html' with name='CloudUpload' only %}<strong id="chosen">点击或拖放文件，可多选</strong>
+      <span>每批最多 {{ upload_max_files }} 个，合计不超过 {{ upload_max_bytes|filesizeformat }}</span>
+      <span>JPG、PNG、MP4、TXT、MD、CSV、LOG、PDF、DOCX、XLSX、ZIP、EXE</span>
+      <input type="file" id="upload-file" name="file" accept=".jpg,.jpeg,.png,.mp4,.txt,.md,.csv,.log,.pdf,.docx,.xlsx,.zip,.exe"
+             data-max-files="{{ upload_max_files }}" data-max-bytes="{{ upload_max_bytes }}" multiple required>
     </label>
     <p id="upload-error" role="alert" hidden></p>
-    <label class="notice warning" hidden><input type="checkbox" name="confirm_executable"> 我已核实此 EXE 文件的来源，确认上传</label>
+    <label class="notice warning" hidden><input type="checkbox" name="confirm_executable"> 我已核实所选全部 EXE 文件的来源，确认上传</label>
     <footer><button type="button" class="button" data-close>取消</button><button class="button primary" type="submit">{% include 'icon.html' with name='Upload' only %}上传</button></footer>
   </form>
 </dialog>

@@ -122,7 +122,7 @@ def pieces(path, kind):
     elif kind.startswith("image/"):
         if settings.CONTENT_OCR:
             yield ocr(path.read_bytes())
-    elif kind != EXECUTABLE:
+    elif kind not in {EXECUTABLE, "video/mp4"}:
         yield from archive_text(path, kind)
 
 

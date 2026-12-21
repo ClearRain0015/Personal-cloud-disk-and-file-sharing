@@ -1,8 +1,16 @@
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
+from unittest.mock import patch
+
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
-from django.test import Client, TestCase, override_settings
+from django.db import connections
+from django.test import Client, TestCase, TransactionTestCase, override_settings
 from django.urls import reverse
 
+from accounts.forms import RegistrationForm
+from accounts.models import UsernameSuffix
+from accounts.services import save_registered_user
 from audit.models import AuditLog, Event, Result
 
 
@@ -19,11 +27,49 @@ class AccountTests(TestCase):
         response = self.client.post(reverse("accounts:register"), {
             "username": "new-member", "email": "new@example.com",
             "password1": PASSWORD, "password2": PASSWORD,
-        })
+        }, follow=True)
         self.assertRedirects(response, reverse("accounts:login"))
-        user = User.objects.get(username="new-member")
+        user = User.objects.get(email="new@example.com")
+        self.assertRegex(user.username, r"^new-member#[0-9]{4}$")
+        self.assertContains(response, user.username)
         self.assertNotEqual(user.password, PASSWORD)
         self.assertTrue(user.check_password(PASSWORD))
+        login = self.client.post(reverse("accounts:login"), {"username": user.username, "password": PASSWORD})
+        self.assertEqual(login.status_code, 302)
+        self.assertEqual(int(self.client.session["_auth_user_id"]), user.pk)
+
+    @patch("accounts.services.secrets.randbelow", side_effect=[1234, 1234, 7, 7, 9876])
+    def test_repeated_base_names_and_suffix_collisions(self, random_number):
+        for name in ("member", "member", "other"):
+            response = self.client.post("/register/", {
+                "username": name, "password1": PASSWORD, "password2": PASSWORD,
+            })
+            self.assertEqual(response.status_code, 302)
+        self.assertSetEqual(set(User.objects.values_list("username", flat=True)),
+                            {"member", "member#1234", "member#0007", "other#9876"})
+        self.assertEqual(UsernameSuffix.objects.count(), 3)
+
+    def test_password_character_policy(self):
+        def registration(password):
+            return RegistrationForm({"username": "reader", "password1": password, "password2": password})
+
+        for symbol in "@_-!/":
+            with self.subTest(symbol=symbol):
+                self.assertTrue(registration("RoadMap932" + symbol).is_valid())
+        for invalid in ("roadmap932!", "ROADMAP932!", "RoadMapABC!", "RoadMap932",
+                        "RoadMap932!#", "RoadMap932! ", "RoadMap932!字", "RoadMap９３２!", "Aa1!"):
+            with self.subTest(invalid=invalid):
+                self.assertIn("password2", registration(invalid).errors)
+
+    def test_change_rejects_disallowed_symbol_and_preserves_password(self):
+        self.client.force_login(self.user)
+        invalid = "Library-map:green-9"
+        response = self.client.post(reverse("accounts:password"), {
+            "old_password": PASSWORD, "new_password1": invalid, "new_password2": invalid,
+        })
+        self.assertContains(response, "每类至少一个")
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password(PASSWORD))
 
     def test_correct_login_rotates_session_and_records_audit(self):
         session = self.client.session
@@ -53,7 +99,7 @@ class AccountTests(TestCase):
     def test_password_update_preserves_current_session(self):
         self.client.force_login(self.user)
         old_key = self.client.session.session_key
-        new_password = "Library-map:green-yellow"
+        new_password = "Library-map9/green-yellow"
         response = self.client.post(reverse("accounts:password"), {
             "old_password": PASSWORD,
             "new_password1": new_password,
@@ -110,3 +156,28 @@ class AccountTests(TestCase):
         self.client.post(reverse("accounts:login"), {"username": self.user.username},
                          HTTP_X_REAL_IP="203.0.113.8", HTTP_X_FORWARDED_FOR="203.0.113.77")
         self.assertEqual(AuditLog.objects.get(event=Event.LOGIN).ip, "203.0.113.8")
+
+
+class RegistrationConcurrencyTests(TransactionTestCase):
+    def test_two_users_claiming_the_same_suffix(self):
+        start = Barrier(2, timeout=10)
+        save = User.save
+
+        def simultaneous_save(user, **kwargs):
+            if user.username.endswith("#1234"):
+                start.wait()
+            save(user, **kwargs)
+
+        def register(name):
+            try:
+                save_registered_user(User(username=name))
+            finally:
+                connections.close_all()
+
+        with patch("accounts.services.secrets.randbelow", side_effect=[1234, 1234, 5678]), \
+                patch.object(User, "save", simultaneous_save), ThreadPoolExecutor(max_workers=2) as pool:
+            list(pool.map(register, ["alpha", "beta"]))
+        self.assertEqual(User.objects.count(), 2)
+        self.assertCountEqual(UsernameSuffix.objects.values_list("suffix", flat=True), ["1234", "5678"])
+        for entry in UsernameSuffix.objects.select_related("user"):
+            self.assertTrue(entry.user.username.endswith("#" + entry.suffix))

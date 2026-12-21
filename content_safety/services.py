@@ -28,7 +28,7 @@ def prepare(path, kind, size, name, confirmed):
     scan = Scan(sha256=digest, policy=rules.version)
     # Small local reads finish before the upload transaction takes any database locks.
     if not settings.CLAMD_SOCKET and kind not in REQUIRE_ENGINE and not settings.CONTENT_OCR:
-        if kind.startswith("image/") or (kind == "text/plain" and size <= MAX_TEXT):
+        if kind.startswith("image/") or kind == "video/mp4" or (kind == "text/plain" and size <= MAX_TEXT):
             scan.state, scan.findings = inspect_path(path, kind, rules, check_virus=False)
             scan.checked_at = timezone.now()
     return scan
