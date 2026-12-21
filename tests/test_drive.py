@@ -277,12 +277,11 @@ class DriveTests(PrivateStorageMixin, TestCase):
         self.assertEqual(stored.display_name, name)
         key = stored.storage_key
         response = self.client.get(reverse("drive:download", args=[stored.pk]))
-        try:
-            self.assertEqual(response.status_code, 200)
-            self.assertIn("%EF%BC%9A", response["Content-Disposition"])
-            self.assertEqual(b"".join(response.streaming_content), b"hello")
-        finally:
-            response.close()
+        self.assertEqual(response.status_code, 200)
+        # The test client closes the response when the stream is exhausted.
+        body = b"".join(response.streaming_content)
+        self.assertIn("%EF%BC%9A", response["Content-Disposition"])
+        self.assertEqual(body, b"hello")
         renamed = "会议纪要：第二期？.txt"
         self.assertEqual(self.client.post(reverse("drive:rename", args=[stored.pk]), {
             "name": renamed,
@@ -314,13 +313,12 @@ class DriveTests(PrivateStorageMixin, TestCase):
         self.assertCountEqual(self.root.files.values_list("display_name", flat=True), names)
         for stored in self.root.files.all():
             response = self.client.get(reverse("drive:download", args=[stored.pk]))
-            try:
-                head = "attachment; filename*=UTF-8''"
-                self.assertTrue(response["Content-Disposition"].startswith(head))
-                self.assertEqual(unquote(response["Content-Disposition"][len(head):]), stored.display_name)
-                self.assertEqual(b"".join(response.streaming_content), b"body")
-            finally:
-                response.close()
+            self.assertEqual(response.status_code, 200)
+            body = b"".join(response.streaming_content)
+            head = "attachment; filename*=UTF-8''"
+            self.assertTrue(response["Content-Disposition"].startswith(head))
+            self.assertEqual(unquote(response["Content-Disposition"][len(head):]), stored.display_name)
+            self.assertEqual(body, b"body")
 
     def test_upload_rejects_overlong_windows_names_without_truncation(self):
         for name in ("字" * 252 + ".txt", "😀" * 126 + ".txt"):
