@@ -4,12 +4,14 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Barrier
 from unittest.mock import patch
+from urllib.parse import unquote
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connections
 from django.test import RequestFactory, TestCase, TransactionTestCase, override_settings
+from django.test.client import BOUNDARY, MULTIPART_CONTENT, encode_multipart
 from django.urls import reverse
 from PIL import Image
 
@@ -235,6 +237,99 @@ class DriveTests(PrivateStorageMixin, TestCase):
         self.assertEqual(storage.object_path(file.storage_key).parent.parent.name, "objects")
         self.assertEqual(len(storage.object_path(file.storage_key).name), 32)
         self.assertEqual(self.client.get("/static/private_storage/objects/document.txt").status_code, 404)
+
+    def test_fullwidth_punctuation_survives_upload_download_and_rename(self):
+        name = "会议纪要：第一期.txt"
+        self.assertEqual(self.upload(name).status_code, 302)
+        stored = StoredFile.objects.get()
+        self.assertEqual(stored.display_name, name)
+        key = stored.storage_key
+        response = self.client.get(reverse("drive:download", args=[stored.pk]))
+        try:
+            self.assertEqual(response.status_code, 200)
+            self.assertIn("%EF%BC%9A", response["Content-Disposition"])
+            self.assertEqual(b"".join(response.streaming_content), b"hello")
+        finally:
+            response.close()
+        renamed = "会议纪要：第二期？.txt"
+        self.assertEqual(self.client.post(reverse("drive:rename", args=[stored.pk]), {
+            "name": renamed,
+        }).status_code, 302)
+        stored.refresh_from_db()
+        self.assertEqual(stored.display_name, renamed)
+        self.assertEqual(stored.storage_key, key)
+
+    def test_windows_rules_apply_to_upload_and_folder_creation(self):
+        for name in ("会议:纪要.txt", "notes.txt ", "notes.txt.", "控制\x01字符.txt"):
+            with self.subTest(name=name):
+                self.assertEqual(self.upload(name).status_code, 400)
+        self.assertFalse(StoredFile.objects.exists())
+        create = reverse("drive:create_folder", args=[self.root.pk])
+        for name in ("资料:归档", "NUL", "归档 ", "归档."):
+            with self.subTest(name=name):
+                self.assertEqual(self.client.post(create, {"name": name}).status_code, 400)
+        self.assertEqual(self.client.post(create, {"name": "资料：归档"}).status_code, 302)
+        self.assertEqual(self.root.children.get().name, "资料：归档")
+
+    @override_settings(FILE_UPLOAD_MAX_MEMORY_SIZE=1)
+    def test_batch_preserves_original_names_in_db_and_attachment(self):
+        # Exercise Django's disk-backed upload handler as well as multipart.
+        names = [" 字面&amp;、%2F、e\u0301\u200d\ue000\x7f.txt", "%2F.txt", "NUL.txt", "COM1.txt", ".txt",
+                 "字" * 251 + ".txt", "😀" * 125 + "字.txt"]
+        files = [SimpleUploadedFile(name, b"body") for name in names]
+        response = self.client.post("/files/upload/", {"file": files})
+        self.assertEqual(response.status_code, 302)
+        self.assertCountEqual(self.root.files.values_list("display_name", flat=True), names)
+        for stored in self.root.files.all():
+            response = self.client.get(reverse("drive:download", args=[stored.pk]))
+            try:
+                head = "attachment; filename*=UTF-8''"
+                self.assertTrue(response["Content-Disposition"].startswith(head))
+                self.assertEqual(unquote(response["Content-Disposition"][len(head):]), stored.display_name)
+                self.assertEqual(b"".join(response.streaming_content), b"body")
+            finally:
+                response.close()
+
+    def test_upload_rejects_overlong_windows_names_without_truncation(self):
+        for name in ("字" * 252 + ".txt", "😀" * 126 + ".txt"):
+            with self.subTest(name=name):
+                # encode_multipart avoids UploadedFile's separate 255-character truncation.
+                body = encode_multipart(BOUNDARY, {"file": SimpleUploadedFile("short.txt", b"hello")})
+                body = body.replace(b'filename="short.txt"', b'filename="' + name.encode() + b'"')
+                response = self.client.generic("POST", reverse("drive:upload", args=[self.root.pk]), body,
+                                               content_type=MULTIPART_CONTENT)
+                self.assertContains(response, "255 个 UTF-16 单元", status_code=400)
+        self.assertFalse(self.root.files.exists())
+
+    def test_distinct_windows_names_can_coexist_but_case_variants_cannot(self):
+        names = ["A.txt", "Ａ.txt", "é.txt", "e\u0301.txt", "ß.txt", "ss.txt"]
+        for name in names:
+            with self.subTest(name=name):
+                self.assertEqual(self.upload(name).status_code, 302)
+        self.assertContains(self.upload("a.TXT"), "此处已有同名文件", status_code=400)
+        self.assertCountEqual(self.root.files.values_list("display_name", flat=True), names)
+
+    def test_long_names_can_be_created_and_renamed(self):
+        create = reverse("drive:create_folder", args=[self.root.pk])
+        folder_name = "　" + "字" * 254
+        self.assertEqual(self.client.post(create, {"name": folder_name}).status_code, 302)
+        self.assertEqual(self.root.children.get().name, folder_name)
+        self.assertEqual(self.upload().status_code, 302)
+        stored = self.root.files.get()
+        name = "e\u0301" + "字" * 249 + ".txt"
+        self.assertEqual(self.client.post(reverse("drive:rename", args=[stored.pk]), {"name": name}).status_code, 302)
+        stored.refresh_from_db()
+        self.assertEqual(stored.display_name, name)
+
+    def test_restore_keeps_legacy_device_display_name(self):
+        self.assertEqual(self.upload().status_code, 302)
+        stored = StoredFile.objects.get()
+        StoredFile.objects.filter(pk=stored.pk).update(display_name="NUL.txt")
+        self.assertEqual(self.client.post(reverse("drive:send_to_trash", args=[stored.pk])).status_code, 302)
+        self.assertEqual(self.client.post(reverse("drive:restore", args=[stored.pk])).status_code, 302)
+        stored.refresh_from_db()
+        self.assertEqual(stored.status, FileStatus.READY)
+        self.assertEqual(stored.display_name, "NUL.txt")
 
 
 class QuotaConcurrencyTests(PrivateStorageMixin, TransactionTestCase):

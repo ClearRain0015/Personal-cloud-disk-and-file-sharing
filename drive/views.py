@@ -20,6 +20,7 @@ from . import previews, services
 from .forms import MoveForm, NameForm, UploadForm
 from .listing import directory_listing, move_targets
 from .models import FileStatus, StoredFile
+from .upload_handlers import uploaded_name
 from .validators import IMAGE_FORMATS
 
 
@@ -91,7 +92,7 @@ def upload(request, folder_id=None):
             return render(request, "drive/form.html", {
                 "title": "上传文件", "form": form, "action": "上传", "back": folder_id, "upload": True,
             }, status=400)
-        errors.append(f"{item.name}（{form.errors['file'][0]}）")
+        errors.append(f"{uploaded_name(item)}（{form.errors['file'][0]}）")
 
     summary = f"已上传 {len(files) - len(errors)}/{len(files)} 个文件。"
     if errors:

@@ -204,13 +204,13 @@ HTTP 表中列的是业务用法。Django 通用页面可额外处理 HEAD/OPTIO
 | --- | --- | --- | --- |
 | GET `/drive/` | `drive:index` | 可选 query `q`、`page`（文件）、`directories`（文件夹）、`sort`（排序）。 | `200` 根目录、列表或搜索结果。首次进入可初始化根目录。 |
 | GET `/drive/folder/{folder_id}/` | `drive:folder` | 同上。 | `200` 指定目录或搜索结果。 |
-| POST `/drive/folder/{folder_id}/create/` | `drive:create_folder` | `name`，最长 180 字符，在该父目录下子文件夹重名时失败。 | 成功 `302` 回父目录。校验错误 `400` 表单。 |
+| POST `/drive/folder/{folder_id}/create/` | `drive:create_folder` | `name`，最长 255 个 UTF-16 单元，在该父目录下子文件夹重名时失败。 | 成功 `302` 回父目录。校验错误 `400` 表单。 |
 | POST `/drive/folder/{folder_id}/delete/` | `drive:delete_folder` | 空正文表单。操作对象为非根空目录。 | 成功 `302` 到父目录。目录非空或为根目录时 `302` 回原目录，附错误提示。 |
 | POST `/drive/folder/{folder_id}/upload/` | `drive:upload` | multipart 重复字段 `file`，一次 1 至 30 个文件。EXE 需 `confirm_executable=on`。每账号每 10 分钟最多提交 30 次，超出返回 `429`。 | 成功 `302` 回该目录。单文件校验错误返回 `400`。批量按顺序逐个校验并保存，`302` 回目录显示成功数和失败原因。请求超过总大小限制时整批拒绝并跳回目录，反代可能先返回 `413`。 |
 | GET `/drive/file/{file_id}/` | `drive:detail` | 本人正常文件。 | `200` 详情页。UTF-8 文本最多显示 262,144 个字符，按纯文本转义。待检、检测失败或阻断时不返回预览内容。跨账号或回收站文件 `404`。 |
 | GET `/drive/file/{file_id}/image/` | `drive:image` | 本人可访问的 JPEG 或 PNG。 | `200 image/png`，长边最多 1400 像素，重新编码。无权访问、检测未通过或类型不符返回 `404`。 |
 | GET、POST `/drive/file/{file_id}/download/` | `drive:download` | 可用文件。 | `200` 附件流或确认页。文件不可访问或内容缺失时 `404`。 |
-| GET、POST `/drive/file/{file_id}/rename/` | `drive:rename` | POST `name`，最长 180 字符，扩展名须与原格式匹配。 | GET `200` 表单。成功 `302` 到所在目录，错误 `200` 表单。 |
+| GET、POST `/drive/file/{file_id}/rename/` | `drive:rename` | POST `name`，最长 255 个 UTF-16 单元，扩展名须与原格式匹配。 | GET `200` 表单。成功 `302` 到所在目录，错误 `200` 表单。 |
 | GET、POST `/drive/file/{file_id}/move/` | `drive:move` | GET 可选 `target`（目录 UUID，默认文件所在目录）与 `page`（子目录页码）。POST 的 `folder` 仍为目标目录 UUID。 | GET 返回当前目录路径及每页 25 个子目录，目标无效或无权查看时返回 404。成功 `302` 到目标目录，错误 `200` 表单。 |
 | POST `/drive/file/{file_id}/trash/` | `drive:send_to_trash` | 空正文表单。对象为可用文件。 | `302` 回原目录。文件移入回收站并继续占用空间，已有分享失效。 |
 | GET `/drive/trash/` | `drive:trash` | 可选 query `page`。 | `200` 本人回收站，按移入时间倒序，每页 25 条。 |
@@ -220,6 +220,8 @@ HTTP 表中列的是业务用法。Django 通用页面可额外处理 HEAD/OPTIO
 | POST `/drive/file/{file_id}/delete/` | `drive:delete` | 空正文表单。对象为可用文件。 | `302` 回原目录，直接进入永久清理流程。常规可撤回操作使用 `trash` 路由。 |
 
 上传默认每批 50 MiB、个人配额 1 GiB。支持 `.jpg`、`.jpeg`、`.png`、`.mp4`、`.txt`、`.md`、`.csv`、`.log`、`.pdf`、`.docx`、`.xlsx`、`.zip`、`.exe`，后端按扩展名和内容校验，文本须为 UTF-8，图片最多 2,000 万像素。重命名和移动会检查目标目录内文件重名。用于上传的物理存储键由服务器管理，前端只使用文件 UUID。开发和生产配置入口见[部署手册](deployment.md)。
+
+上传、文件改名和新建文件夹按本机 Windows 11（NTFS、默认不区分大小写）实测的普通名称规则处理。名称最长 255 个 UTF-16 单元（含扩展名），保留原字符，不做 Unicode 归一化。中文全角冒号、组合字符、表情和零宽连接符均可使用；拒绝 Windows 禁用的半角字符 `\ / : * ? " < > |`、U+0000 至 U+001F、末尾半角空格或英文句点，以及单独的 `NUL`。本机可正常创建的 `NUL.txt`、`COM1.txt` 等不再被历史设备名名单拦截；这些名称在旧版 Windows 上下载时可能需要另存为其他名称。不涵盖扩展路径或目录大小写敏感模式。敏感词、扩展名白名单、容量和文件内容安全审核照旧。
 
 `page` 和 `directories` 使用 Django `Paginator.get_page()`。无法解析的页码取第一页，越界页码取最后一页。
 

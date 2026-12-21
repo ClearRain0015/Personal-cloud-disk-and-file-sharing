@@ -61,6 +61,14 @@ class DeliveryTests(DeliverySetup, TestCase):
             self.assertTrue(response.context["form"].errors)
         self.assertFalse(ShareLink.objects.exists())
 
+    def test_receipt_keeps_long_original_name_after_rename(self):
+        name = "字" * 251 + ".txt"
+        self.file = upload(self.client, self.root, name=name)
+        self.issue()
+        response = self.client.post(reverse("drive:rename", args=[self.file.pk]), {"name": "changed.txt"})
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.delivery().sent_name, name)
+
     def test_normal_public_and_targeted_shares_do_not_create_receipts(self):
         for username in ("", "assistant"):
             self.link, token = make_link(self.client, self.file, recipient=username)

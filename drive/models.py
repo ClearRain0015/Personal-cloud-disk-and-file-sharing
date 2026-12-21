@@ -9,7 +9,7 @@ class Folder(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     parent = models.ForeignKey("self", null=True, on_delete=models.PROTECT, related_name="children")
-    name = models.CharField(max_length=180)
+    name = models.CharField(max_length=255)
     name_key = models.CharField(max_length=64)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -50,7 +50,7 @@ class StoredFile(models.Model):
     trashed_from = models.ForeignKey(Folder, null=True, on_delete=models.SET_NULL, related_name="+")
     trashed_at = models.DateTimeField(null=True)
     share_version = models.PositiveBigIntegerField(default=0)
-    display_name = models.CharField(max_length=180)
+    display_name = models.CharField(max_length=255)
     name_key = models.CharField(max_length=64, null=True)
     storage_key = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     detected_type = models.CharField(max_length=100)

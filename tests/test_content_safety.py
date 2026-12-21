@@ -80,6 +80,28 @@ class ContentTests(PrivateStorageMixin, TestCase):
         file.refresh_from_db()
         self.assertEqual(file.display_name, "summary.txt")
 
+    def test_extension_only_name_still_gets_extension_policy(self):
+        Rule.objects.create(kind=Rule.Kind.TYPE, value=".txt", action=State.BLOCK)
+        file = SimpleUploadedFile(".txt", b"Notes")
+        response = self.client.post(reverse("drive:upload", args=[self.root.pk]), {"file": file})
+        self.assertContains(response, "名称触发禁用规则", status_code=400)
+        self.assertFalse(StoredFile.objects.exists())
+
+    def test_windows_filename_check_is_separate_from_upload_moderation(self):
+        url = reverse("drive:upload", args=[self.root.pk])
+        name = "会议纪要：审核示例.txt"
+        invalid = self.client.post(url, {"file": SimpleUploadedFile(name.replace("：", ":"), b"Notes")})
+        self.assertContains(invalid, "名称不能包含半角字符", status_code=400)
+
+        Rule.objects.create(kind="keyword", value="审核示例", action=State.BLOCK)
+        blocked = self.client.post(url, {"file": SimpleUploadedFile(name, b"Notes")})
+        self.assertContains(blocked, "名称触发禁用规则", status_code=400)
+        self.assertFalse(StoredFile.objects.exists())
+
+        allowed = self.client.post(url, {"file": SimpleUploadedFile("会议纪要：第一期.txt", b"Notes")})
+        self.assertEqual(allowed.status_code, 302)
+        self.assertEqual(StoredFile.objects.get().display_name, "会议纪要：第一期.txt")
+
     def test_dlp_without_matched_values(self):
         text = "13800138000 a@b.org 11010519491231002X 4111111111111111 password=sample-secret"
         file = upload(self.client, self.root, content=text.encode())

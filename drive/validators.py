@@ -1,12 +1,12 @@
 import codecs
-import hashlib
-import unicodedata
 from pathlib import PurePath
 
 from django.core.exceptions import ValidationError
 from PIL import Image, UnidentifiedImageError
 
 from content_safety.policy import ARCHIVE, DOCX, EXECUTABLE, XLSX
+
+from .windows_case import ntfs_case_key_v1 as name_key
 
 
 TYPES = {
@@ -20,20 +20,34 @@ IMAGE_FORMATS = {"image/jpeg": "JPEG", "image/png": "PNG"}
 MAX_PIXELS = 20_000_000
 
 
-def file_name(value):
-    name = unicodedata.normalize("NFC", value).strip()
-    normalized = unicodedata.normalize("NFKC", name).casefold()
-    if (
-        not name or len(name) > 180 or name.endswith(".")
-        or any(ch in normalized for ch in '/\\<>:"|?*')
-        or any(unicodedata.category(ch).startswith("C") for ch in name)
-    ):
-        raise ValidationError("请输入有效名称，最多 180 个字符。")
-    return name, hashlib.sha256(normalized.encode("utf-8")).hexdigest()
+WINDOWS_NAME_LIMIT = 255
+WINDOWS_FORBIDDEN = frozenset(r'/\<>:"|?*')
+
+
+def file_name(name):
+    # Validate the display name as received. It is never used as a storage path.
+    if not name or name.endswith((" ", ".")):
+        raise ValidationError("名称不能为空，也不能以半角空格或英文句点结尾。")
+    if any(ch in WINDOWS_FORBIDDEN for ch in name):
+        raise ValidationError(r'名称不能包含半角字符 \ / : * ? " < > |。')
+    if any(ord(ch) < 32 for ch in name):
+        raise ValidationError("名称不能包含 U+0000 至 U+001F 的控制字符。")
+    try:
+        units = len(name.encode("utf-16-le")) // 2
+    except UnicodeEncodeError as exc:
+        raise ValidationError("名称包含无法传输的 Unicode 字符。") from exc
+    if units > WINDOWS_NAME_LIMIT:
+        raise ValidationError("名称不能超过 255 个 UTF-16 单元（含扩展名）。")
+    # On the reference Windows build, NUL alone is still special, but
+    # NUL.txt, COM1.txt, etc. can be ordinary files. Do not block those.
+    if name.upper() == "NUL":
+        raise ValidationError("名称不能为 NUL。")
+    return name, name_key(name)
 
 
 def expected_type(name):
-    kind = TYPES.get(PurePath(name).suffix.lower())
+    # A supported extension can be the whole name (e.g. .txt).
+    kind = TYPES.get((PurePath(name).suffix or name).lower())
     if not kind:
         raise ValidationError("文件格式暂不支持。")
     return kind

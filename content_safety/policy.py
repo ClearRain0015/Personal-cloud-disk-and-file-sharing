@@ -114,7 +114,7 @@ class Policy:
         hits = Counter()
         actions = [State.CLEAN]
         if name:
-            suffix = PurePath(text).suffix
+            suffix = PurePath(text).suffix or text
             if suffix in self.types:
                 actions.append(self.types[suffix])
                 hits["extension"] += 1

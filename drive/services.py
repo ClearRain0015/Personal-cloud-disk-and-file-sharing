@@ -1,5 +1,6 @@
 import hashlib
 import logging
+from urllib.parse import quote
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -15,7 +16,8 @@ from content_safety import policy, services as safety
 
 from . import storage
 from .models import DriveSpace, FileStatus, Folder, StoredFile
-from .validators import expected_type, file_name, validate_content
+from .upload_handlers import uploaded_name
+from .validators import expected_type, file_name, name_key, validate_content
 
 
 logger = logging.getLogger(__name__)
@@ -103,7 +105,7 @@ def delete_folder(request, folder_id):
 def upload_file(request, folder_id, upload, *, confirmed=False):
     owner = request.user
     owned_folder(owner, folder_id)
-    name, key = file_name(upload.name)
+    name, key = file_name(uploaded_name(upload))
     kind = expected_type(name)
 
     with storage.stage_upload(upload) as (staged_path, size):
@@ -203,7 +205,8 @@ def restore_file(request, file_id):
     policy.current().check_name(stored.display_name)
     if safety.state_for(stored) == safety.State.BLOCK:
         raise ValidationError("文件已被隔离，请先申请复核。")
-    _, key = file_name(stored.display_name)
+    # Restore previously accepted display names, even if they are now reserved.
+    key = name_key(stored.display_name)
     if folder.files.filter(name_key=key).exists():
         raise ValidationError("目标文件夹已有同名文件。")
     if not storage.object_path(stored.storage_key).is_file():
@@ -267,9 +270,10 @@ def open_file(stored):
 
 
 def attachment(stored, handle):
-    response = FileResponse(
-        handle, as_attachment=True, filename=stored.display_name, content_type=stored.detected_type,
-    )
+    response = FileResponse(handle, content_type=stored.detected_type)
+    # Use the UTF-8 parameter even for ASCII. A plain filename= parameter
+    # can make browsers reinterpret literal percent escapes in the name.
+    response.headers["Content-Disposition"] = "attachment; filename*=UTF-8''" + quote(stored.display_name, safe="")
     response.headers["Cache-Control"] = "private, no-store"
     return response
 

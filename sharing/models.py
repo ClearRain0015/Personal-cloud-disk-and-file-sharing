@@ -69,7 +69,7 @@ class ShareLink(models.Model):
 class Delivery(models.Model):
     share = models.OneToOneField(ShareLink, on_delete=models.PROTECT, primary_key=True,
                                  related_name="delivery")
-    sent_name = models.CharField(max_length=180)
+    sent_name = models.CharField(max_length=255)
     sha256 = models.CharField(max_length=64)
     released_at = models.DateTimeField(null=True)
     received_at = models.DateTimeField(null=True)
