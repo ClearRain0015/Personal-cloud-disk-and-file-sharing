@@ -14,7 +14,6 @@ from audit.services import record
 from content_safety.models import Rule, Scan, State
 from content_safety.operations import RuleAdmin
 from drive.models import FileStatus, StoredFile
-from game.models import Runner
 
 
 class OperationsSite(AdminSite):
@@ -120,23 +119,3 @@ operations.register(get_user_model(), OperationsUserAdmin)
 operations.register(AuditLog, OperationsAuditAdmin)
 operations.register(Rule, RuleAdmin)
 operations.register(Scan, ScanAdmin)
-
-
-class RunnerAdmin(ModelAdmin):
-    list_display = ("display_alias", "owner", "best_score", "best_at", "coins")
-    ordering = ("-best_score", "best_at", "pk")
-    list_select_related = ("owner",)
-    search_fields = ("alias", "owner__username")
-    fields = readonly_fields = ("owner", "alias", "best_score", "best_at", "coins", "shields", "magnets")
-
-    def has_add_permission(self, request):
-        return False
-
-    def has_change_permission(self, request, obj=None):
-        return False
-
-    def has_delete_permission(self, request, obj=None):
-        return False
-
-
-operations.register(Runner, RunnerAdmin)

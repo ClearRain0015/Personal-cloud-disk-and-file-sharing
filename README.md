@@ -49,16 +49,6 @@ Personal Cloud Drive and Controlled File Sharing System
 
 首次升级需执行 `python manage.py migrate`。生产环境还需收集静态文件并重启应用，详见[部署手册](docs/deployment.md)。[交付接口](docs/backend-interfaces.md#可签收的交付单)说明各时间字段的含义。
 
-## 奶龙快跑
-
-登录网盘后，从侧栏进入 **奶龙快跑**。用方向键或手机上的方向按钮换道，躲避路障、收集金币。结算后金币入库，个人最高分会保存，排行榜展示前 20 名。
-
-- **金币兑换**：开启兑换后，每 100 枚金币兑换 1 网盘积分，不足 100 枚留到下次；每日最多兑换 10 积分。
-- **道具商城**：护盾 3 积分，可抵消一次撞击；金币磁铁 5 积分，可在开局前 35 步自动拾取赛道上的金币。每局可选一件。
-- **说明**：这是非官方小游戏，当前主角使用原创机器人占位素材。生产环境默认先开放游戏、暂停金币兑换；站长可以单独开启兑换。
-
-详见[游戏与上线说明](docs/mini-game.md)和[现有华为云 ECS 升级步骤](docs/ecs-upgrade.md)。
-
 ## 架构
 
 [架构导读与函数执行流程](docs/architecture/README.md) · [五页 draw.io XML](docs/architecture/flows.xml) · [Python 与 Django 随堂手册](docs/django-python.md)
@@ -93,7 +83,7 @@ python manage.py runserver
 python manage.py test --noinput
 python manage.py check
 python manage.py check --deploy --settings=config.settings.prod
-python -m bandit -r core config accounts drive sharing audit points game content_safety manage.py -ll
+python -m bandit -r core config accounts drive sharing audit points content_safety manage.py -ll
 ~~~
 
 生产配置需要与证书匹配的域名或公网 IP、密钥及绝对私有目录路径。按 [Ubuntu 部署手册](docs/deployment.md)安装 Nginx、uWSGI 与 MySQL，并配置 HTTPS、数据库角色、静态目录和 systemd 服务。

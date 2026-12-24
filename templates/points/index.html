@@ -15,7 +15,6 @@
       </form>
     {% endif %}
     <span class="subtle">每天北京时间零点更新</span>
-    <a href="{% url 'game:index' %}">玩奶龙快跑赚金币</a>
   </div>
 </section>
 <section class="panel">
@@ -41,7 +40,7 @@
       {% for entry in page_obj %}
         <tr>
           <td>{{ entry.created_at|date:"Y-m-d H:i" }}</td>
-          <td>{% if entry.checkin_date %}每日签到{% elif entry.game_action %}{{ entry.get_game_action_display }}{% else %}扩容 {{ entry.granted_bytes|filesizeformat }}{% endif %}</td>
+          <td>{% if entry.checkin_date %}每日签到{% else %}扩容 {{ entry.granted_bytes|filesizeformat }}{% endif %}</td>
           <td>{% if entry.points > 0 %}+{% endif %}{{ entry.points }}</td>
           <td>{{ entry.balance_after }}</td>
         </tr>

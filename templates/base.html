@@ -54,7 +54,6 @@
         <a href="{% url 'drive:trash' %}" {% if current == 'trash' %}aria-current="page"{% endif %}>{% include 'icon.html' with name='Trash2' only %}回收站</a>
         <h2>个人中心</h2>
         <a href="{% url 'points:index' %}" {% if ns == 'points' %}aria-current="page"{% endif %}>{% include 'icon.html' with name='Coins' only %}积分中心</a>
-        <a href="{% url 'game:index' %}" {% if ns == 'game' %}aria-current="page"{% endif %}>{% include 'icon.html' with name='Zap' only %}奶龙快跑</a>
         <a href="{% url 'audit:mine' %}" {% if ns == 'audit' and current == 'mine' %}aria-current="page"{% endif %}>{% include 'icon.html' with name='History' only %}我的操作</a>
         <a href="{% url 'accounts:profile' %}" {% if ns == 'accounts' %}aria-current="page"{% endif %}>{% include 'icon.html' with name='UserRound' only %}个人资料</a>
         {% if user.is_staff %}<a href="{% url 'operations:index' %}">{% include 'icon.html' with name='Settings' only %}运维</a>{% endif %}

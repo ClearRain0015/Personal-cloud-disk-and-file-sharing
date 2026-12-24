@@ -37,7 +37,6 @@ INSTALLED_APPS = [
     "drive",
     "sharing",
     "points",
-    "game",
     "content_safety",
 ]
 MIDDLEWARE = [
@@ -102,7 +101,6 @@ CSRF_COOKIE_HTTPONLY = True
 SECURE_REFERRER_POLICY = "same-origin"
 X_FRAME_OPTIONS = "DENY"
 AUDIT_USE_PROXY_IP = False
-GAME_COIN_EXCHANGE = os.environ.get("GAME_COIN_EXCHANGE", "1") == "1"
 PUBLIC_REGISTRATION = os.environ.get("DRIVE_PUBLIC_REGISTRATION", "1") == "1"
 LANGUAGE_CODE = "zh-hans"
 TIME_ZONE = "Asia/Shanghai"
