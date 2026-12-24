@@ -1,0 +1,75 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}奶龙快跑{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{% static 'game/runner.css' %}">
+{% endblock %}
+{% block content %}
+<div class="runner">
+  <header class="runner-header">
+    <div><p class="runner-kicker">小游戏 · 非官方</p><h1>奶龙快跑</h1><p>躲开路障，沿途收集金币，挑战你的最高分。</p></div>
+    <dl class="runner-stats">
+      <div><dt>我的金币</dt><dd data-wallet>{{ runner.coins|default:0 }}</dd></div>
+      <div><dt>可用积分</dt><dd>{{ balance }}</dd></div>
+      <div><dt>个人最佳</dt><dd data-best>{{ runner.best_score|default:0 }}</dd></div>
+    </dl>
+  </header>
+  <div class="runner-grid">
+    <section class="panel runner-course" aria-label="3D 跑酷赛道">
+      <div class="runner-hero">
+        <p class="runner-kicker">三条轨道 · 3D 跑酷</p>
+        <h2>下一站，出发！</h2>
+        <p>换道闪开列车，跳过低栏，低身穿过高栏。</p>
+        <p>结算后金币入库，最佳成绩进入排行榜。</p>
+        <a class="button primary" href="{% url 'game:play' %}">进入 3D 跑酷 →</a>
+      </div>
+      <p class="runner-status">← → 换道、↑ 或空格跳跃、↓ 低身。触屏可滑动。</p>
+    </section>
+    <section class="panel runner-shop">
+      <h2>金币与道具</h2>
+      <p><strong>{{ coin_rate }} 金币 = 1 积分</strong>。不足 {{ coin_rate }} 枚会保留，每天最多兑换 {{ daily_limit }} 积分。</p>
+      {% if exchange_enabled %}
+        <form method="post" action="{% url 'game:trade' %}">
+          {% csrf_token %}<input type="hidden" name="request_id" value="{{ exchange_id }}">
+          <button class="button primary">兑换可用金币</button>
+        </form>
+      {% else %}
+        <p class="subtle">本站暂未开启兑换，已收集的金币仍会入库。</p>
+      {% endif %}
+      <div class="runner-items">
+        {% for key, name, price, request_id in items %}
+          <form method="post" action="{% url 'game:trade' %}">
+            {% csrf_token %}
+            <input type="hidden" name="request_id" value="{{ request_id }}">
+            <input type="hidden" name="item" value="{{ key }}">
+            <strong>{{ name }}</strong>
+            <p>{% if key == 'shield' %}挡住本局第一次碰撞。{% else %}开局一小段自动收取别的跑道上的金币。{% endif %}</p>
+            <button class="button">{{ price }} 积分购买</button>
+          </form>
+        {% endfor %}
+      </div>
+      <p class="subtle">购买后，在开局前选用；每局只能使用一件。</p>
+    </section>
+  </div>
+  <section class="panel runner-leaders">
+    <div class="runner-leader-head">
+      <div><h2>最高分排行榜</h2><p class="subtle">每个玩家只保留历史最高分，同分时先达成者在前。</p></div>
+      <form method="post" action="{% url 'game:alias' %}">
+        {% csrf_token %}
+        <label>排行榜昵称 <input name="alias" maxlength="24" value="{{ runner.alias|default:'' }}" placeholder="留空显示玩家编号"></label>
+        <button class="button">保存昵称</button>
+      </form>
+    </div>
+    <div class="table-frame">
+      <table><thead><tr><th scope="col">名次</th><th scope="col">玩家</th><th scope="col">最高分</th></tr></thead>
+      <tbody data-leaders>
+        {% for leader in leaders %}
+          <tr><td>{{ forloop.counter }}</td><td>{{ leader.display_alias }}{% if leader.owner_id == user.pk %}（你）{% endif %}</td><td>{{ leader.best_score }}</td></tr>
+        {% empty %}
+          <tr><td colspan="3" class="empty">还没有成绩，跑一局来上榜。</td></tr>
+        {% endfor %}
+      </tbody></table>
+    </div>
+  </section>
+</div>
+{% endblock %}

@@ -62,7 +62,7 @@ def redeem(request, request_id):
     account = PointsAccount.objects.select_for_update().filter(owner=request.user).first()
     if account:
         # Resolve retries before checking today's balance or the lifetime cap.
-        existing = account.entries.filter(request_id=request_id).first()
+        existing = account.entries.filter(game_action="", request_id=request_id).first()
         if existing:
             return existing, False
         if account.redeemed_bytes + PACK_BYTES > LIMIT_BYTES:

@@ -1,0 +1,65 @@
+{% load static l10n %}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>奶龙快跑 · 3D 跑酷 | 网盘</title>
+  <link rel="icon" href="{% static 'mark.svg' %}">
+  <link rel="stylesheet" href="{% static 'game/runner/preview.css' %}">
+</head>
+<body>
+  <canvas id="game" tabindex="-1" aria-label="3D 跑酷赛道"></canvas>
+  <div class="hud">
+    <a class="pill back-link" id="back-link" href="{% url 'game:index' %}"><span aria-hidden="true">&larr;</span> 跑酷大厅</a>
+    <div class="pill"><small>分数</small><strong id="score-hud">0</strong></div>
+    <div class="pill coins"><small>金币</small><strong id="coins-hud">0</strong></div>
+    <span class="pill hidden" id="item-hud" role="status"></span>
+    <div class="pill best" id="best-hud" data-best="{{ runner.best_score|default:0|unlocalize }}">个人最佳 {{ runner.best_score|default:0 }}</div>
+    <button class="pill back-link hidden" id="stop-btn" type="button" disabled>结束并结算</button>
+  </div>
+  <div id="flash"></div>
+  <section class="overlay" id="menu" aria-labelledby="menu-title">
+    <div class="panel">
+      <div class="eyebrow"><i></i> 网盘休闲 <span> / </span> 3D 跑酷</div>
+      <h1 id="menu-title">奶龙<span>快跑</span></h1>
+      <p>穿过三条轨道，躲开列车和路障，尽量多捡金币。</p>
+      <form id="launch" method="post" action="{% url 'game:start' %}" data-start="{% url 'game:start' %}" data-settle="{% url 'game:settle' %}">
+        {% csrf_token %}
+        <label class="item-picker">本局道具
+          <select name="item">
+            <option value="">不使用</option>
+            <option value="shield" {% if not runner.shields %}disabled{% endif %}>护盾（{{ runner.shields|default:0 }}）</option>
+            <option value="magnet" {% if not runner.magnets %}disabled{% endif %}>金币磁铁（{{ runner.magnets|default:0 }}）</option>
+          </select>
+        </label>
+        <button type="submit" class="btn" id="play-btn" disabled>开始跑酷 <b aria-hidden="true">→</b></button>
+        <p id="start-status" class="note hidden" role="status"></p>
+      </form>
+      <div class="controls">
+        <div><kbd>← →</kbd><span>换道</span></div>
+        <div><kbd>↑ / 空格</kbd><span>跳跃</span></div>
+        <div><kbd>↓</kbd><span>低身</span></div>
+      </div>
+      <p class="note">非官方二创模型 · 支持触屏滑动</p>
+    </div>
+  </section>
+  <section class="overlay end hidden" id="over" aria-labelledby="end-title">
+    <div class="panel">
+      <div class="eyebrow"><i></i> 本局成绩</div>
+      <h2 id="end-title">到站啦</h2>
+      <p id="new-best" class="note hidden">刷新了个人纪录！</p>
+      <div class="results">
+        <div>分数<strong id="final-score">0</strong></div>
+        <div>金币<strong id="final-coins">0</strong></div>
+        <div>最佳<strong id="final-best">0</strong></div>
+      </div>
+      <p class="note" id="settle-status" role="status"></p>
+      <button class="btn" id="again-btn" type="button" disabled>再跑一次</button>
+      <a class="lobby-link" href="{% url 'game:index' %}">返回大厅 · 查看排行榜与道具</a>
+    </div>
+  </section>
+  <div id="loading" role="status">正在载入 3D 场景…</div>
+  <script type="module" src="{% static 'game/runner/src/main.js' %}?v=3"></script>
+</body>
+</html>

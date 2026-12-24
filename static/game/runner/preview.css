@@ -1,0 +1,35 @@
+:root{--cream:#fff3d3;--gold:#ffd06e;--muted:#bbcac4}
+*{box-sizing:border-box}
+html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#a2d4ed;color:var(--cream);font:16px/1.5 system-ui,"Microsoft YaHei",sans-serif}
+body{touch-action:none;user-select:none}
+#game,#flash,.overlay{position:fixed;inset:0}
+#game{width:100%;height:100%;display:block}
+#flash{opacity:0;background:#ec4c38;pointer-events:none;z-index:3}
+.hud{position:fixed;z-index:1;top:max(14px,env(safe-area-inset-top));left:clamp(12px,3vw,36px);right:clamp(12px,3vw,36px);display:flex;align-items:center;gap:8px;pointer-events:none}
+.pill{background:#102322ed;border:1px solid #ffffff30;border-radius:12px;padding:6px 12px;display:flex;align-items:baseline;gap:8px;font-variant-numeric:tabular-nums;color:var(--cream)}
+.pill small{color:var(--muted)}.coins strong{color:var(--gold)}.best{margin-left:auto;font-size:.82rem}
+.overlay{z-index:2;display:flex;align-items:center;padding:58px clamp(18px,6vw,104px) 18px;background:linear-gradient(90deg,#102323b0,transparent 78%)}
+.panel{width:min(100%,410px);max-height:100%;overflow:auto;padding:clamp(20px,4vw,36px);border:1px solid #fff5d644;border-radius:24px;background:#102322f0;box-shadow:0 20px 65px #10232266}
+.eyebrow{font-size:.78rem;font-weight:700;letter-spacing:.13em;color:#d0ddcc;display:flex;align-items:center;gap:9px}.eyebrow i{width:8px;height:8px;border-radius:50%;background:#8de2ab;box-shadow:0 0 12px #81da9f99}.eyebrow span{color:#9eac8b}
+h1,h2{line-height:1.14;margin:13px 0 10px;font-weight:900;letter-spacing:-.05em}
+h1{font-size:clamp(38px,6vw,67px)}h1 span{color:var(--gold)}h2{font-size:clamp(34px,5vw,52px)}
+p{margin:0;color:#e0e8da}.note{font-size:.77rem;color:#bfcbbe;margin-top:15px}
+.btn{width:100%;display:flex;align-items:center;justify-content:space-between;margin:20px 0 0;padding:11px 16px;border:0;border-radius:10px;background:var(--gold);color:#1b241d;font:inherit;font-weight:800;cursor:pointer}.btn:hover{background:#ffe0a1}.btn:focus-visible{outline:2px solid #fff;outline-offset:3px}.btn:disabled{opacity:.55;cursor:wait}
+.controls,.results{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:16px}.controls div,.results div{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:#ffffff0d;border-radius:8px;padding:6px 2px;color:var(--muted);font-size:.76rem}kbd,.results strong{font:inherit;color:#fff3d3;font-weight:700}.results strong{font-size:1.5rem}
+.end{justify-content:center;background:#10232282}.hidden{display:none!important}
+#loading{position:fixed;z-index:4;bottom:8px;left:12px;right:12px;color:white;text-shadow:0 1px 5px #000;text-align:center;font-size:.82rem}
+@media(max-width:680px) and (orientation:portrait){.overlay:not(.end){align-items:flex-end;padding-bottom:max(16px,env(safe-area-inset-bottom));justify-content:center;background:linear-gradient(0deg,#1023236e,transparent 72%)}.panel{border-radius:18px}.btn{margin-top:14px}}
+@media(max-height:430px) and (orientation:landscape){.panel{padding:14px 20px}.note{margin-top:6px}.controls{margin-top:8px}}
+
+/* Drive navigation remains available above the full-screen game overlays. */
+.hud{z-index:4}
+.back-link{pointer-events:auto;align-items:center;text-decoration:none;white-space:nowrap}
+.back-link:hover{background:#274641}
+.back-link:focus-visible{outline:2px solid #fff;outline-offset:3px}
+#game:focus{outline:none}
+@media(max-width:440px){.hud{gap:5px;flex-wrap:wrap}.pill{padding:5px 7px;gap:4px}.back-link,.best{font-size:.77rem}}
+.item-picker{display:flex;align-items:center;gap:.65rem;margin-top:12px;color:var(--muted);font-size:.86rem}
+.item-picker select{color:var(--cream);background:#203a35;border:1px solid #ffffff40;border-radius:8px;padding:5px 10px;font:inherit;max-width:100%}
+button.back-link{font:inherit;cursor:pointer}
+button.back-link:disabled{opacity:.7;cursor:wait}
+.lobby-link{display:inline-block;margin-top:14px;color:var(--gold);font-size:.86rem}

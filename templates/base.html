@@ -53,6 +53,7 @@
         <a href="{% url 'sharing:history' %}" {% if ns == 'sharing' %}aria-current="page"{% endif %}>{% include 'icon.html' with name='Share2' only %}分享记录</a>
         <a href="{% url 'drive:trash' %}" {% if current == 'trash' %}aria-current="page"{% endif %}>{% include 'icon.html' with name='Trash2' only %}回收站</a>
         <h2>个人中心</h2>
+        <a href="{% url 'game:index' %}" {% if ns == 'game' %}aria-current="page"{% endif %}>{% include 'icon.html' with name='Gamepad' only %}奶龙快跑</a>
         <a href="{% url 'points:index' %}" {% if ns == 'points' %}aria-current="page"{% endif %}>{% include 'icon.html' with name='Coins' only %}积分中心</a>
         <a href="{% url 'audit:mine' %}" {% if ns == 'audit' and current == 'mine' %}aria-current="page"{% endif %}>{% include 'icon.html' with name='History' only %}我的操作</a>
         <a href="{% url 'accounts:profile' %}" {% if ns == 'accounts' %}aria-current="page"{% endif %}>{% include 'icon.html' with name='UserRound' only %}个人资料</a>
