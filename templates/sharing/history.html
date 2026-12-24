@@ -8,14 +8,16 @@
   {% for share in page_obj %}
     <tr>
       <td class="file-name">
+        {% if share.delivery %}<small>交付时名称</small>{% endif %}
         {% if share.file.status == 'ready' %}<a href="{% url 'drive:detail' share.file_id %}">{{ share.delivery.sent_name|default:share.file.display_name }}</a>
         {% else %}{{ share.delivery.sent_name|default:share.file.display_name }}{% endif %}
+        {% if share.delivery and share.delivery.sent_name != share.file.display_name %}<small>当前名称　{{ share.file.display_name }}</small>{% endif %}
       </td>
       <td>{{ share.get_permission_display }}
-        {% if share.delivery %}<small>{% if share.delivery.received_at %}已签收{% elif share.delivery.released_at %}已放行下载{% else %}未下载{% endif %}</small>{% endif %}</td>
+        {% if share.delivery %}<small>{% if share.delivery.received_at %}已签收{% elif share.delivery.released_at %}已放行下载{% elif share.first_open %}已访问{% else %}已生成链接{% endif %}</small>{% endif %}</td>
       <td>{{ share.recipient.username|default:"持有链接的访客" }}</td>
       <td class="nowrap">{{ share.expires_at|date:"Y-m-d H:i" }}</td>
-      <td class="nowrap">{{ share.download_count }} / {{ share.max_downloads|default:"不限" }}
+      <td class="nowrap">{% if share.permission == "view" %}禁止下载{% else %}{{ share.download_count }} / {{ share.max_downloads|default:"不限" }}{% endif %}
         {% if share.last_download %}<small>最近放行 {{ share.last_download|date:"m-d H:i" }}</small>{% endif %}</td>
       <td class="nowrap">{% if share.revoked_at %}已撤销{% elif share.file.status == 'trashed' %}文件在回收站{% elif not share.file_is_shareable %}已失效{% elif share.expires_at <= now %}已过期{% else %}有效{% endif %}</td>
       <td>

@@ -73,7 +73,7 @@ def directory_listing(owner, folder_id, params):
     if sort not in SORTS:
         sort = "default"
     label, file_order, folder_order = SORTS[sort]
-    files = StoredFile.objects.filter(owner=owner, status=FileStatus.READY)
+    files = StoredFile.objects.filter(owner=owner, status=FileStatus.READY).select_related("safety")
     folders = Folder.objects.filter(parent=folder, owner=owner).order_by(folder_order, "pk")
     if query:
         files = files.filter(display_name__icontains=query).select_related("folder")

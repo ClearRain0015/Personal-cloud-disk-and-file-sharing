@@ -5,7 +5,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
-from django.db.models import Max, Q
+from django.db.models import Max, Min, Q
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils.timezone import now
@@ -18,7 +18,7 @@ from core.exceptions import ResourceUnavailable
 from audit.models import Event, Result
 from audit.services import client_ip, record
 from content_safety.models import State
-from content_safety.services import ConfirmationRequired, state_for
+from content_safety.services import ConfirmationRequired, scan_status, state_for
 from drive import previews, services as drive
 from drive.validators import PREVIEW_TYPES
 
@@ -60,6 +60,8 @@ def create(request, file_id, *, classic=False):
     if classic:
         original = ClassicShareForm(data)
         if not original.is_valid():
+            record(request, Event.SHARE_CREATE, Result.DENIED, object_type="file", object_id=file_id,
+                   reason="分享参数无效，请检查接收账号和有效期。")
             return render(request, "drive/form.html", {
                 "title": "创建分享", "form": original, "action": "生成链接", "back": stored.folder_id,
             }, status=400)
@@ -77,6 +79,11 @@ def create(request, file_id, *, classic=False):
             }, status=201 if classic else 200)
         except ValidationError as exc:
             form.add_error("permission", exc)
+            record(request, Event.SHARE_CREATE, Result.DENIED, object_type="file", object_id=file_id,
+                   reason=exc.messages[0])
+    elif request.method == "POST":
+        record(request, Event.SHARE_CREATE, Result.DENIED, object_type="file", object_id=file_id,
+               reason="分享参数无效，请检查权限、接收账号和有效期。")
     if classic:
         for errors in form.errors.values():
             for error in errors:
@@ -84,9 +91,16 @@ def create(request, file_id, *, classic=False):
         return render(request, "drive/form.html", {
             "title": "创建分享", "form": original, "action": "生成链接", "back": stored.folder_id,
         }, status=400)
+    scan = scan_status(stored)
     return render(request, "sharing/create.html", {
-        "form": form, "file": stored, "risk": State(state_for(stored)),
+        "form": form, "file": stored, "risk": scan["state"], "scan": scan,
     })
+
+
+# Opening a valid link is separate from authentication, download and receipt.
+FIRST_OPEN = Min("accesses__created_at", filter=Q(
+    accesses__action=ShareAction.OPEN, accesses__result=Result.SUCCESS,
+))
 
 
 @login_required
@@ -95,7 +109,7 @@ def create(request, file_id, *, classic=False):
 def history(request):
     shares = ShareLink.objects.filter(file__owner=request.user).select_related(
         "file", "recipient", "delivery",
-    ).annotate(last_download=Max("accesses__created_at", filter=Q(
+    ).annotate(first_open=FIRST_OPEN, last_download=Max("accesses__created_at", filter=Q(
         accesses__action=ShareAction.DOWNLOAD, accesses__result=Result.SUCCESS,
     )))
     paginator = Paginator(shares.order_by("-created_at", "-pk"), 25)
@@ -109,7 +123,7 @@ def history(request):
 @require_GET
 def activity(request):
     entries = ShareAccessLog.objects.filter(share__file__owner=request.user).select_related(
-        "user", "share__file",
+        "user", "share__file", "share__delivery",
     )
     return render(request, "sharing/access_log.html", {
         "page_obj": Paginator(entries, 25).get_page(request.GET.get("page")),
@@ -122,7 +136,7 @@ def activity(request):
 def access_log(request, share_id):
     link = ShareLink.objects.filter(pk=share_id, file__owner=request.user).select_related(
         "file__safety", "recipient", "delivery",
-    ).first()
+    ).annotate(first_open=FIRST_OPEN).first()
     if not link:
         raise ResourceUnavailable("找不到该分享。")
     paginator = Paginator(link.accesses.select_related("user"), 25)

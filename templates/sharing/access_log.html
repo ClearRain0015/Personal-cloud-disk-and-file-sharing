@@ -16,7 +16,7 @@
   <tbody>
   {% for entry in page_obj %}
     <tr>
-      {% if not share %}<td data-label="文件" class="file-name"><a href="{% url 'sharing:access_log' entry.share_id %}">{{ entry.share.file.display_name }}</a></td>{% endif %}
+      {% if not share %}<td data-label="文件" class="file-name"><a href="{% url 'sharing:access_log' entry.share_id %}">{% if entry.share.delivery %}交付时名称　{{ entry.share.delivery.sent_name }}{% else %}{{ entry.share.file.display_name }}{% endif %}</a></td>{% endif %}
       <td data-label="时间">{{ entry.created_at|date:"Y-m-d H:i:s" }}</td>
       <td data-label="访问者">{{ entry.user.username|default:"访客" }}</td>
       <td data-label="操作">{{ entry.get_action_display }}</td>

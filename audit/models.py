@@ -45,6 +45,7 @@ class AuditLog(models.Model):
     ip = models.GenericIPAddressField(null=True, unpack_ipv4=True)
     object_type = models.CharField(max_length=24, blank=True)
     object_id = models.CharField(max_length=36, blank=True)
+    reason = models.CharField("原因", max_length=160, blank=True)
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
 
     class Meta:

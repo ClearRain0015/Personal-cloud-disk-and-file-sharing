@@ -52,10 +52,24 @@ def state_for(stored, rules=None):
     return max(states, key=ORDER.index)
 
 
+UNAVAILABLE = {
+    State.PENDING: "文件扫描中，请稍后再试。",
+    State.FAILED: "扫描未完成，等待重试。",
+    State.BLOCK: "文件已隔离，暂不可访问。",
+}
+
+
+def scan_status(stored, rules=None):
+    state = State(state_for(stored, rules))
+    label = {State.PENDING: "扫描中", State.BLOCK: "隔离", State.FAILED: "等待重试"}.get(state, state.label)
+    return {"state": state, "label": label, "available": state not in UNAVAILABLE,
+            "reason": UNAVAILABLE.get(state, "")}
+
+
 def require_access(stored, *, sharing=False, recipient_id=None):
     state = state_for(stored)
-    if state in (State.PENDING, State.BLOCK, State.FAILED):
-        raise ValidationError("文件正在检测或已被隔离，暂不可访问。")
+    if state in UNAVAILABLE:
+        raise ValidationError(UNAVAILABLE[state])
     if sharing and state == State.PRIVATE and recipient_id is None:
         raise ValidationError("检测到敏感内容，请指定接收账号。")
     return state

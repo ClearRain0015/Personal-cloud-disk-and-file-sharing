@@ -116,6 +116,115 @@ all('input[type=password]').forEach(input => {
   box.append(input, button);
 });
 
+function setAction(anchor, enabled, url) {
+  if (enabled) {
+    anchor.href = url;
+    anchor.removeAttribute('aria-disabled');
+  } else {
+    anchor.removeAttribute('href');
+    anchor.setAttribute('aria-disabled', 'true');
+  }
+}
+
+function updateInfo(item) {
+  const badge = one('.scan-badge', item);
+  one('#info-status').textContent = badge.title || badge.textContent;
+  for (const [selector, action] of [['.send', '#info-share'], ['.download', '#info-download']]) {
+    const link = one(selector, item);
+    setAction(one(action), link.hasAttribute('href'), link.dataset.actionUrl);
+  }
+}
+
+const scanRoot = one('[data-status-url]');
+if (scanRoot) {
+  const rows = Array.from(all('[data-scan-id]'));
+  const url = new URL(scanRoot.dataset.statusUrl, location.origin);
+  rows.forEach(row => url.searchParams.append('file', row.dataset.scanId));
+  function schedule() {
+    const waiting = rows.some(row => ['pending', 'failed'].includes(row.dataset.state));
+    setTimeout(refreshScans, waiting ? 4000 : 30000);
+  }
+  async function refreshScans() {
+    if (document.hidden) return schedule();
+    try {
+      const response = await fetch(url, {cache: 'no-store'});
+      if (response.status === 401) return location.reload();
+      if (!response.ok) throw new Error();
+      const statuses = await response.json();
+      for (const row of rows) {
+        const status = statuses[row.dataset.scanId] || {
+          state: 'missing', label: '不可用', reason: '文件已移除或不可访问。', available: false
+        };
+        if (row.dataset.state === status.state) continue;
+        row.dataset.state = status.state;
+        if (row === scanRoot && !one('[data-scan-submit]')) {
+          location.reload();
+          return;
+        }
+        const submit = one('[data-scan-submit]', row);
+        if (submit) {
+          submit.disabled = !status.available;
+          const notice = one('[data-scan-reason]', row);
+          notice.hidden = status.state === 'clean';
+          notice.textContent = status.reason || status.label;
+          one('.share-options', row).dataset.private = status.state;
+          one('#id_permission', row).dispatchEvent(new Event('change'));
+          continue;
+        }
+        const badge = one('.scan-badge', row);
+        badge.textContent = status.label;
+        badge.title = status.reason;
+        all('[data-action-url]', row).forEach(link => setAction(link, status.available, link.dataset.actionUrl));
+        const dialog = one('#info');
+        if (dialog.open && dialog.dataset.file === row.dataset.scanId) updateInfo(row);
+      }
+    } catch {
+      // Keep the last confirmed state on temporary network errors.
+    }
+    schedule();
+  }
+  if (rows.length) schedule();
+}
+
+const batch = one('#batch');
+if (batch) {
+  const boxes = Array.from(all('.file-select'));
+  const page = one('#select-page');
+  function countSelected() {
+    const count = boxes.filter(box => box.checked).length;
+    page.indeterminate = count > 0 && count < boxes.length;
+    page.checked = count === boxes.length;
+    one('#selection-count').textContent = `已选 ${count} 个`;
+    all('button', batch).forEach(button => { button.disabled = !count; });
+  }
+  page.addEventListener('change', () => {
+    boxes.forEach(box => { box.checked = page.checked; });
+    countSelected();
+  });
+  boxes.forEach(box => box.addEventListener('change', countSelected));
+  batch.addEventListener('submit', event => {
+    if (event.submitter?.value === 'trash' && !confirm('将所选文件移入回收站？原分享链接将失效。')) {
+      event.preventDefault();
+    }
+  });
+  addEventListener('pageshow', countSelected);
+  countSelected();
+}
+
+all('.copy-digest').forEach(button => button.addEventListener('click', async () => {
+  const digest = button.previousElementSibling;
+  try {
+    await navigator.clipboard.writeText(digest.textContent);
+    button.textContent = '已复制';
+  } catch {
+    const range = document.createRange();
+    range.selectNodeContents(digest);
+    getSelection().removeAllRanges();
+    getSelection().addRange(range);
+    button.textContent = '已选中，请手动复制';
+  }
+}));
+
 const filePane = one('.file-pane');
 if (filePane) {
   const views = all('[data-view]');
@@ -148,8 +257,8 @@ if (filePane) {
       one('#info-folder').href = file.dataset.location;
       one('#info-folder').textContent = file.dataset.folder;
       one('#info-detail').href = file.dataset.detail;
-      one('#info-share').href = one('.send', item).href;
-      one('#info-download').href = one('.download', item).href;
+      info.dataset.file = item.dataset.scanId;
+      updateInfo(item);
       info.showModal();
     });
   });
@@ -163,11 +272,32 @@ if (upload) {
   const error = one('#upload-error');
   const confirmExe = one('[name=confirm_executable]');
   const initial = chosen.textContent;
+  const results = one('#upload-results');
+  const form = one('form', upload);
+  const submit = one('[type=submit]', upload);
+  const cancel = one('#upload-cancel');
+  let destination = '';
+  function listFiles(items) {
+    results.hidden = !items.length;
+    results.replaceChildren(...items.map(item => {
+      const li = document.createElement('li');
+      const name = document.createElement('span');
+      name.textContent = item.name;
+      const status = document.createElement('span');
+      if (item.ok === false) status.className = 'danger';
+      status.textContent = item.ok === undefined ? '待上传' :
+        item.ok ? '已上传 · ' + item.status : item.reason;
+      li.append(name, status);
+      return li;
+    }));
+  }
   function select(message = '') {
     const files = Array.from(input.files);
     const total = files.reduce((sum, file) => sum + file.size, 0);
     if (files.length > Number(input.dataset.maxFiles)) message = '所选文件过多，请分批上传。';
     if (total > Number(input.dataset.maxBytes)) message = '文件总大小超过限制，请分批上传。';
+    listFiles(files.slice(0, Number(input.dataset.maxFiles)));
+    submit.textContent = '上传';
     input.setCustomValidity(message);
     chosen.textContent = files.length > 1 ? `已选择 ${files.length} 个文件` : files[0]?.name || initial;
     error.hidden = !message;
@@ -180,19 +310,53 @@ if (upload) {
   input.addEventListener('change', () => select());
   upload.addEventListener('close', () => {
     if (upload.open) return;
+    if (destination) {
+      location.assign(destination);
+      return;
+    }
     input.value = '';
     select();
   });
-  one('form', upload).addEventListener('submit', () => {
-    const submit = one('[type=submit]', upload);
+  upload.addEventListener('cancel', event => {
+    if (submit.disabled && !destination) event.preventDefault();
+  });
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (submit.disabled) return;
+    const body = new FormData(form);
     submit.disabled = true;
     submit.textContent = '上传中…';
-  });
-  addEventListener('pageshow', () => {
-    const submit = one('[type=submit]', upload);
-    if (submit.disabled) {
-      submit.disabled = false;
-      submit.textContent = '上传';
+    input.disabled = confirmExe.disabled = true;
+    all('[data-close]', upload).forEach(button => { button.disabled = true; });
+    error.hidden = true;
+    all('li span:last-child', results).forEach(label => { label.textContent = '上传中…'; });
+    try {
+      const response = await fetch(form.action, {method: 'POST', body, headers: {Accept: 'application/json'}});
+      if (response.redirected) {
+        location.assign(response.url);
+        return;
+      }
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error);
+      listFiles(data.results);
+      const success = data.results.filter(item => item.ok).length;
+      chosen.textContent = `已上传 ${success}/${data.results.length} 个文件`;
+      if (success) {
+        destination = data.folder;
+        submit.hidden = true;
+        cancel.textContent = '完成';
+      }
+    } catch (failure) {
+      error.hidden = false;
+      error.textContent = failure instanceof SyntaxError || failure instanceof TypeError
+        ? '上传结果未知，请刷新目录确认。' : failure.message;
+      all('li span:last-child', results).forEach(label => { label.textContent = '未确认'; });
+    } finally {
+      all('[data-close]', upload).forEach(button => { button.disabled = false; });
+      if (!destination) {
+        submit.disabled = input.disabled = confirmExe.disabled = false;
+        submit.textContent = '重新上传';
+      }
     }
   });
   document.addEventListener('dragover', event => {
@@ -207,7 +371,7 @@ if (upload) {
     if (!event.dataTransfer.types.includes('Files')) return;
     event.preventDefault();
     hint.hidden = true;
-    if (one('dialog[open]:not(#upload)')) return;
+    if (input.disabled || one('dialog[open]:not(#upload)')) return;
     if (!upload.open) upload.showModal();
     const files = event.dataTransfer.files;
     if (!files.length || Array.from(event.dataTransfer.items).some(item => item.webkitGetAsEntry?.()?.isDirectory)) {

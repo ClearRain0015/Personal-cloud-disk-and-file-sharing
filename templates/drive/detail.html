@@ -2,18 +2,19 @@
 {% block title %}{{ file.display_name }}{% endblock %}
 {% block content %}
 <a class="back" href="{% url 'drive:folder' file.folder_id %}">{% include 'icon.html' with name='ArrowLeft' only %}返回文件夹</a>
+<div data-scan-id="{{ file.pk }}" data-state="{{ scan.state }}" data-status-url="{% url 'api:scan_statuses' %}">
 <div class="heading file-heading">
   <div><h1 class="file-name">{{ file.display_name }}</h1>
     <p class="subtle">{{ file.size_bytes|filesizeformat }} · {{ file.created_at|date:"Y-m-d H:i" }} 上传</p>
   </div>
   <div class="file-actions">
     <a class="button" href="{% url 'drive:rename' file.pk %}">重命名</a>
-    <a class="button" href="{% url 'sharing:create' file.pk %}">{% include 'icon.html' with name='Share2' only %}创建分享</a>
-    <a class="button primary" href="{% url 'drive:download' file.pk %}">{% include 'icon.html' with name='Download' only %}下载原件</a>
+    <a class="button" {% if scan.available %}href="{% url 'sharing:create' file.pk %}"{% else %}aria-disabled="true"{% endif %}>{% include 'icon.html' with name='Share2' only %}创建分享</a>
+    <a class="button primary" {% if scan.available %}href="{% url 'drive:download' file.pk %}"{% else %}aria-disabled="true"{% endif %}>{% include 'icon.html' with name='Download' only %}下载原件</a>
   </div>
 </div>
 <section class="panel file-preview">
-  <div class="heading"><h2>文件预览</h2><span class="subtle">检测结果 · {{ risk.label }}</span></div>
+  <div class="heading"><h2>文件预览</h2><span class="subtle">检测结果 · <span class="scan-badge">{{ scan.label }}</span></span></div>
   {% if image %}
     <img src="{% url 'drive:image' file.pk %}" alt="{{ file.display_name }}" data-preview-image>
     <p class="notice" data-preview-error hidden>图片暂时不可用，请刷新页面查看检测状态。</p>
@@ -21,9 +22,11 @@
     <pre class="text-preview">{{ text }}</pre>
     {% if truncated %}<p class="subtle">仅显示前 262,144 个字符。</p>{% endif %}
   {% elif risk.value == 'pending' or risk.value == 'block' or risk.value == 'failed' %}
-    <p class="notice">文件暂不可访问，请稍后查看检测结果。</p>
+    <p class="notice">{{ scan.reason }}</p>
   {% else %}
     <p class="subtle">此格式暂不支持在线预览，可下载原件查看。</p>
   {% endif %}
+  {% if file.safety.sha256 %}<p class="subtle">SHA-256{% include "digest.html" with digest=file.safety.sha256 only %}</p>{% endif %}
 </section>
+</div>
 {% endblock %}

@@ -64,10 +64,10 @@ class OperationsUserAdmin(UserAdmin):
 
 
 class OperationsAuditAdmin(ModelAdmin):
-    list_display = ("created_at", "event", "actor", "object_type", "object_id", "result")
+    list_display = ("created_at", "event", "actor", "object_type", "object_id", "result", "reason")
     list_filter = ("event", "result")
     list_select_related = ("actor",)
-    readonly_fields = ("created_at", "event", "actor", "object_type", "object_id", "result", "ip")
+    readonly_fields = ("created_at", "event", "actor", "object_type", "object_id", "result", "reason", "ip")
 
     def has_add_permission(self, request):
         return False

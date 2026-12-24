@@ -75,15 +75,23 @@ def owned_file(owner, file_id, *, lock=False, status=FileStatus.READY):
     return stored
 
 
+def _check_name_available(folder_id, key, *, exclude_file=None):
+    """Call under the owner's DriveSpace lock, shared by every namespace writer."""
+    if Folder.objects.filter(parent_id=folder_id, name_key=key).exists():
+        raise ValidationError("此处已有同名文件夹。")
+    files = StoredFile.objects.filter(folder_id=folder_id, name_key=key)
+    if files.exclude(pk=exclude_file).exists():
+        raise ValidationError("此处已有同名文件。")
+
+
 @transaction.atomic
 def create_folder(request, folder_id, value):
     owner = request.user
     name, key = file_name(value)
-    policy.current().check_name(name)
     _lock_space(owner)
+    policy.current().check_name(name)
     parent = owned_folder(owner, folder_id)
-    if parent.children.filter(name_key=key).exists():
-        raise ValidationError("此处已有同名文件夹。")
+    _check_name_available(parent.pk, key)
     folder = Folder.objects.create(owner=owner, parent=parent, name=name, name_key=key)
     record(request, Event.FOLDER_CREATE, object_type="folder", object_id=folder.pk)
     return folder
@@ -119,8 +127,7 @@ def upload_file(request, folder_id, upload, *, confirmed=False):
                 folder = owned_folder(owner, folder_id)
                 if space.used_bytes + size > space.quota_bytes:
                     raise ValidationError("网盘可用空间不足。")
-                if folder.files.filter(name_key=key).exists():
-                    raise ValidationError("此处已有同名文件。")
+                _check_name_available(folder.pk, key)
                 stored = StoredFile(
                     owner=owner, folder=folder, display_name=name, name_key=key,
                     detected_type=kind, size_bytes=size,
@@ -148,13 +155,12 @@ def upload_file(request, folder_id, upload, *, confirmed=False):
 def rename_file(request, file_id, value):
     owner = request.user
     name, key = file_name(value)
-    policy.current().check_name(name)
     _lock_space(owner)
+    policy.current().check_name(name)
     stored = owned_file(owner, file_id, lock=True)
     if expected_type(name) != stored.detected_type:
         raise ValidationError("请保留与文件格式对应的扩展名。")
-    if StoredFile.objects.filter(folder_id=stored.folder_id, name_key=key).exclude(pk=file_id).exists():
-        raise ValidationError("此处已有同名文件。")
+    _check_name_available(stored.folder_id, key, exclude_file=file_id)
     stored.display_name = name
     stored.name_key = key
     stored.save(update_fields=["display_name", "name_key", "updated_at"])
@@ -168,8 +174,7 @@ def move_file(request, file_id, folder_id):
     _lock_space(owner)
     stored = owned_file(owner, file_id, lock=True)
     folder = owned_folder(owner, folder_id)
-    if folder.files.filter(name_key=stored.name_key).exclude(pk=file_id).exists():
-        raise ValidationError("目标文件夹已有同名文件。")
+    _check_name_available(folder.pk, stored.name_key, exclude_file=file_id)
     stored.folder = folder
     stored.save(update_fields=["folder", "updated_at"])
     record(request, Event.FILE_MOVE, object_type="file", object_id=file_id)
@@ -207,8 +212,7 @@ def restore_file(request, file_id):
         raise ValidationError("文件已被隔离，请先申请复核。")
     # Restore previously accepted display names, even if they are now reserved.
     key = name_key(stored.display_name)
-    if folder.files.filter(name_key=key).exists():
-        raise ValidationError("目标文件夹已有同名文件。")
+    _check_name_available(folder.pk, key)
     if not storage.object_path(stored.storage_key).is_file():
         raise ValidationError("文件暂不可用。")
 

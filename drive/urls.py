@@ -6,6 +6,8 @@ from . import views
 app_name = "drive"
 urlpatterns = [
     path("", views.browse, name="index"),
+    path("batch/", views.batch, name="batch"),
+    path("batch/move/", views.batch_move, name="batch_move"),
     path("trash/", views.trash, name="trash"),
     path("folder/<uuid:folder_id>/", views.browse, name="folder"),
     path("folder/<uuid:folder_id>/create/", views.create_folder, name="create_folder"),

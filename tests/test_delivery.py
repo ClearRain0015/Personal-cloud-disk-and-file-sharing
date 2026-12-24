@@ -97,7 +97,7 @@ class DeliveryTests(DeliverySetup, TestCase):
         self.assertEqual(self.reader.post(self.url("receive")).status_code, 404)
         self.assertEqual(self.reader.post(self.url("download")).status_code, 404)
         history = self.client.get(self.url("access_log"))
-        for text in ("已发送", "已放行下载", "已签收", "已撤销", delivery.sha256):
+        for text in ("已生成链接", "已访问", "已放行下载", "已签收", "已撤销", delivery.sha256):
             self.assertContains(history, text)
         self.assertNotContains(history, self.token)
         self.assertIn("no-store", history["Cache-Control"])

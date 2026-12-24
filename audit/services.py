@@ -15,10 +15,10 @@ def client_ip(request):
     return str(address) if not getattr(address, "scope_id", None) else None
 
 
-def record(request, event, result=Result.SUCCESS, *, actor=None, object_type="", object_id=""):
+def record(request, event, result=Result.SUCCESS, *, actor=None, object_type="", object_id="", reason=""):
     if actor is None and request.user.is_authenticated:
         actor = request.user
     return AuditLog.objects.create(
         actor=actor, event=event, result=result, ip=client_ip(request),
-        object_type=object_type, object_id=str(object_id),
+        object_type=object_type, object_id=str(object_id), reason=reason[:160],
     )

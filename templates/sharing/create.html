@@ -1,12 +1,14 @@
 {% extends "base.html" %}
 {% block title %}创建分享{% endblock %}
 {% block content %}
-<section class="panel form-panel share-panel">
+<section class="panel form-panel share-panel" data-scan-id="{{ file.pk }}" data-state="{{ scan.state }}" data-status-url="{% url 'api:scan_statuses' %}">
   <a href="{% url 'drive:folder' file.folder_id %}">返回文件夹</a>
   <h1>创建分享</h1>
   <p class="file-name">{% include 'icon.html' with name='FileText' only %}{{ file.display_name }}</p>
-  {% if risk.value == 'private' %}<p class="notice">文件含敏感信息，仅可分享给指定账号。</p>
-  {% elif risk.value != 'clean' %}<p class="notice">内容检测结果为“{{ risk.label }}”。</p>{% endif %}
+  <p class="notice" data-scan-reason{% if risk.value == 'clean' %} hidden{% endif %}>
+    {% if risk.value == 'private' %}文件含敏感信息，仅可分享给指定账号。
+    {% elif not scan.available %}{{ scan.reason }}{% else %}{{ scan.label }}{% endif %}
+  </p>
   <form method="post" class="share-options" data-private="{{ risk.value }}">
     {% csrf_token %}{{ form.non_field_errors }}
     {% for hidden in form.hidden_fields %}{{ hidden }}{{ hidden.errors }}{% endfor %}
@@ -21,7 +23,7 @@
         {{ field.errors }}
       </div>
     {% endfor %}
-    <button class="button primary" type="submit">{% include 'icon.html' with name='Link2' only %}生成链接</button>
+    <button class="button primary" type="submit" data-scan-submit{% if not scan.available %} disabled{% endif %}>{% include 'icon.html' with name='Link2' only %}生成链接</button>
   </form>
 </section>
 {% endblock %}

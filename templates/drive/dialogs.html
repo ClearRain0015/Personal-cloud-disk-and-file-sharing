@@ -9,9 +9,10 @@
       <input type="file" id="upload-file" name="file" accept="{{ upload_extensions|join:',' }}"
              data-max-files="{{ upload_max_files }}" data-max-bytes="{{ upload_max_bytes }}" multiple required>
     </label>
+    <ul class="batch-names" id="upload-results" aria-live="polite" hidden></ul>
     <p id="upload-error" role="alert" hidden></p>
     <label class="notice warning" hidden><input type="checkbox" name="confirm_executable"> 我已核实所选全部 EXE 文件的来源，确认上传</label>
-    <footer><button type="button" class="button" data-close>取消</button><button class="button primary" type="submit">{% include 'icon.html' with name='Upload' only %}上传</button></footer>
+    <footer><button type="button" class="button" data-close id="upload-cancel">取消</button><button class="button primary" type="submit">{% include 'icon.html' with name='Upload' only %}上传</button></footer>
   </form>
 </dialog>
 <dialog id="create" aria-labelledby="create-title">

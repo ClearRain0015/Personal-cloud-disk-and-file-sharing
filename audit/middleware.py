@@ -16,7 +16,8 @@ class AccessAuditMiddleware:
 
     def process_exception(self, request, exception):
         if isinstance(exception, (ResourceUnavailable, PermissionDenied)):
-            record(request, Event.ACCESS_DENIED, Result.DENIED)
+            reason = str(exception) if isinstance(exception, ResourceUnavailable) else "权限不足。"
+            record(request, Event.ACCESS_DENIED, Result.DENIED, reason=reason)
         if isinstance(exception, ResourceUnavailable):
             raise Http404(str(exception)) from exception
         return None

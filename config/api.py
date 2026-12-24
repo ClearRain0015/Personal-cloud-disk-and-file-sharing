@@ -37,7 +37,7 @@ def endpoint(method="GET", *, public=False):
             try:
                 return view(request, *args, **kwargs)
             except ResourceUnavailable as exc:
-                record(request, Event.ACCESS_DENIED, Result.DENIED)
+                record(request, Event.ACCESS_DENIED, Result.DENIED, reason=str(exc))
                 code = "folder_not_found" if isinstance(exc, FolderUnavailable) else "file_not_found"
                 return error(code, str(exc), 404)
         return wrapped
@@ -140,6 +140,22 @@ def redeem(request):
 
 
 @endpoint()
+def scan_statuses(request):
+    ids = request.GET.getlist("file")
+    if not 1 <= len(ids) <= 25:
+        return error("invalid_count", "每次查询 1 至 25 个文件。", 400)
+    try:
+        ids = [UUID(value) for value in ids]
+    except ValueError:
+        return error("invalid_file_id", "文件编号应为 UUID。", 400)
+    files = StoredFile.objects.select_related("safety").filter(
+        pk__in=ids, owner=request.user, status=FileStatus.READY,
+    )
+    rules = policy.current()
+    return JsonResponse({str(file.pk): safety.scan_status(file, rules) for file in files})
+
+
+@endpoint()
 def file_safety(request, file_id):
     stored = StoredFile.objects.select_related("safety").filter(
         pk=file_id, owner=request.user, status__in=[FileStatus.READY, FileStatus.TRASHED],
@@ -163,6 +179,7 @@ def file_safety(request, file_id):
 
 app_name = "api"
 urlpatterns = [
+    path("drive/files/statuses/", scan_statuses, name="scan_statuses"),
     path("drive/files/<uuid:file_id>/safety/", file_safety, name="file_safety"),
     path("points/", points_summary, name="points"),
     path("points/history/", points_history, name="points_history"),

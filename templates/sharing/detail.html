@@ -11,9 +11,9 @@
 {% else %}
   {% if delivery %}
     <p class="subtle">来自 {{ share.file.owner.username }} 的交付单</p>
-    <h1 class="file-name">{{ delivery.sent_name }}</h1>
+    <h1 class="file-name"><small>交付时名称</small>{{ delivery.sent_name }}</h1>
     {% if delivery.sent_name != share.file.display_name %}<p class="file-name">当前文件名　{{ share.file.display_name }}</p>{% endif %}
-    <p class="subtle">交付时的 SHA-256<code class="digest">{{ delivery.sha256 }}</code></p>
+    <p class="subtle">交付时的 SHA-256{% include "digest.html" with digest=delivery.sha256 only %}</p>
   {% else %}
     <h1 class="file-name">{{ share.file.display_name }}</h1>
   {% endif %}
