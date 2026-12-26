@@ -398,12 +398,20 @@ const ui = {
   stop: document.getElementById('stop-btn'),
   back: document.getElementById('back-link'),
   item: document.getElementById('item-hud'),
+  endTitle: document.getElementById('end-title'),
+  trackNotice: document.getElementById('track-notice'),
+  trackStatus: document.getElementById('track-status'),
+  trackRetry: document.getElementById('track-retry'),
 };
 
 const G = {
-  state: 'menu', // menu | starting | playing | crashed | over
+  state: 'menu', // menu | starting | playing | buffering | crashed | over
   run: null,
+  offset: 0, // absolute index of the first unsent checkpoint and retained row
   path: [],
+  pending: null,
+  syncing: null,
+  originZ: 0,
   elapsed: 0,
   nextRow: 0,
   rowsShown: 0,
@@ -442,6 +450,7 @@ async function post(url, payload) {
         'X-CSRFToken': ui.launch.elements.csrfmiddlewaretoken.value,
       },
       body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(12000),
     });
   } catch {
     throw new Error('连接失败，请检查网络后重试。');
@@ -465,6 +474,7 @@ async function startGame(event) {
   ui.startStatus.classList.remove('hidden');
   try {
     G.run = await post(ui.launch.dataset.start, { item: selection.value });
+    if (G.run.rules_version !== 4) throw new Error('赛道版本不一致，请刷新页面后重试。');
   } catch (error) {
     ui.startStatus.textContent = error.message;
     G.state = 'menu';
@@ -483,8 +493,53 @@ async function startGame(event) {
   spawnAhead();
 }
 
+function showTrackNotice(message, retry = false) {
+  ui.trackStatus.textContent = message;
+  ui.trackNotice.classList.toggle('hidden', !message);
+  ui.trackRetry.classList.toggle('hidden', !retry);
+}
+
+function syncProgress() {
+  if (G.syncing) return G.syncing;
+  const size = G.run.page_ticks;
+  if (!G.pending) {
+    if (G.path.length < size) return Promise.resolve(true);
+    G.pending = { run_id: G.run.run_id, offset: G.offset, path: G.path.slice(0, size) };
+  }
+  const payload = G.pending;
+  G.syncing = (async () => {
+    try {
+      const result = await post(ui.launch.dataset.advance, payload);
+      if (result.steps !== payload.offset + size || result.rows_start !== G.offset + G.run.rows.length
+          || !Array.isArray(result.rows) || result.rows.length !== size) {
+        throw new Error('赛道数据不完整，请重试。');
+      }
+      G.path.splice(0, size);
+      G.run.rows.splice(0, size);
+      G.run.rows.push(...result.rows);
+      G.offset = result.steps;
+      G.pending = null;
+      if (G.state === 'buffering') {
+        G.state = 'playing';
+        spawnAhead();
+      }
+      showTrackNotice('');
+      return true;
+    } catch (error) {
+      if (G.state === 'playing' || G.state === 'buffering') showTrackNotice(error.message, true);
+      if (G.state === 'over') ui.settleStatus.textContent = `未入账：${error.message}`;
+      return false;
+    } finally {
+      G.syncing = null;
+    }
+  })();
+  return G.syncing;
+}
+
 function gameOver() {
+  ui.endTitle.textContent = G.state === 'crashed' ? '本局结束' : '已结束跑酷';
   G.state = 'over';
+  showTrackNotice('');
   ui.stop.classList.add('hidden');
   ui.item.classList.add('hidden');
   ui.over.classList.remove('hidden');
@@ -495,7 +550,12 @@ async function settleGame() {
   ui.again.disabled = true;
   ui.settleStatus.textContent = '正在结算本局…';
   try {
-    const result = await post(ui.launch.dataset.settle, { run_id: G.run.run_id, path: G.path });
+    // If a progress response was lost, confirm that exact batch before sending the tail.
+    if (G.pending && !(await syncProgress())) {
+      ui.again.textContent = '重试结算';
+      return;
+    }
+    const result = await post(ui.launch.dataset.settle, { run_id: G.run.run_id, offset: G.offset, path: G.path });
     const isBest = result.best > G.best;
     G.score = result.score;
     G.coins = result.earned;
@@ -547,11 +607,11 @@ function trackZ(time) {
 
 function spawnAhead() {
   const { rows, tick_ms } = G.run;
-  while (G.rowsShown < rows.length) {
+  while (G.rowsShown < G.offset + rows.length) {
     const step = G.rowsShown;
-    const z = trackZ((step + 1) * tick_ms / 1000);
+    const z = trackZ((step + 1) * tick_ms / 1000) + G.originZ;
     if (z < G.pz - SPAWN_AHEAD) break;
-    const [coin, block, hazard, coinCount] = rows[step];
+    const [coin, block, hazard, coinCount] = rows[step - G.offset];
     if (block >= 0) {
       const mesh = hazard === 'train' ? makeTrain(8) : hazard === 'low' ? makeLowBarrier() : makeHighBarrier();
       mesh.position.set(laneX(block), 0, z);
@@ -621,7 +681,13 @@ window.addEventListener('pointercancel', () => (gesture = null));
 
 ui.launch.addEventListener('submit', startGame);
 ui.stop.addEventListener('click', () => {
-  if (G.state === 'playing' && G.path.length) gameOver();
+  if ((G.state === 'playing' || G.state === 'buffering') && G.nextRow) gameOver();
+});
+ui.trackRetry.addEventListener('click', () => {
+  if (G.state !== 'playing' && G.state !== 'buffering') return;
+  showTrackNotice('正在连接赛道…');
+  syncProgress();
+  canvas.focus({ preventScroll: true });
 });
 ui.again.addEventListener('click', () => {
   if (G.saved) location.reload();
@@ -636,7 +702,7 @@ const tmpLook = new THREE.Vector3();
 function advance(dt) {
   G.elapsed += dt;
   G.speed = Math.min(CONFIG.maxSpeed, CONFIG.startSpeed + CONFIG.acceleration * G.elapsed);
-  G.pz = trackZ(G.elapsed);
+  G.pz = trackZ(G.elapsed) + G.originZ;
   G.px += (laneX(G.lane) - G.px) * damp(32, dt);
   G.rollTimer = Math.max(0, G.rollTimer - dt);
   if (!G.grounded) {
@@ -653,7 +719,7 @@ function advance(dt) {
 function checkpoint() {
   const step = G.nextRow++;
   const lane = G.lane;
-  const [coin, block, hazard, coinCount] = G.run.rows[step];
+  const [coin, block, hazard, coinCount] = G.run.rows[step - G.offset];
   const pose = G.py >= 1.0 ? 'jump' : G.rollTimer > 0 && G.grounded ? 'duck' : 'run';
   const shift = lane - G.checkpointLane;
   G.checkpointLane = lane;
@@ -683,15 +749,20 @@ function checkpoint() {
     ui.item.textContent = '磁铁已结束';
   }
   G.score += 10;
-  if (G.nextRow === G.run.rows.length) gameOver();
+  if (G.path.length >= G.run.page_ticks && !G.pending) syncProgress();
 }
 
 function updatePlaying(dt) {
+  if (G.nextRow >= G.offset + G.run.rows.length) {
+    G.state = 'buffering';
+    showTrackNotice(G.syncing ? '正在加载下一段赛道…' : '网络中断，游戏已暂停。', !G.syncing);
+    return;
+  }
   const remaining = (G.nextRow + 1) * G.run.tick_ms / 1000 - G.elapsed;
   if (dt >= remaining) {
     advance(remaining);
     checkpoint();
-    if (G.state !== 'playing') return;
+    if (G.state !== 'playing' || G.nextRow >= G.offset + G.run.rows.length) return;
     dt -= remaining;
   }
   advance(dt);
@@ -700,6 +771,18 @@ function updatePlaying(dt) {
 }
 
 function recycle() {
+  // Keep WebGL coordinates close to the origin even in very long runs.
+  if (G.pz < -2048) {
+    const shift = 2048;
+    G.originZ += shift;
+    G.pz += shift;
+    for (const tile of tiles) tile.position.z += shift;
+    for (const object of obstacles) {
+      object.mesh.position.z += shift;
+      object.zMin += shift;
+    }
+    for (const object of coins) object.mesh.position.z += shift;
+  }
   const camZ = G.pz + 8;
   for (const t of tiles) {
     if (t.position.z - TILE_LEN / 2 > camZ) {

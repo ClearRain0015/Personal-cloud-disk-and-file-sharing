@@ -23,7 +23,7 @@ class RunnerPageTests(TestCase):
         response = self.client.get(url)
         self.assertTemplateUsed(response, "game/runner.html")
         self.assertContains(response, f'href="{lobby_url}"')
-        self.assertContains(response, f'src="{static("game/runner/src/main.js")}?v=3"')
+        self.assertContains(response, f'src="{static("game/runner/src/main.js")}?v=4"')
         self.assertContains(response, 'id="play-btn"')
         self.assertIn("no-store", response.headers["Cache-Control"])
         self.assertIn("default-src 'self'", response.headers["Content-Security-Policy"])

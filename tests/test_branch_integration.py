@@ -152,7 +152,19 @@ class BranchIntegrationTests(PrivateStorageMixin, TestCase):
         for path in ("/register/", "/account/register/"):
             self.assertEqual(visitor.get(path).status_code, 404)
             self.assertEqual(visitor.post(path).status_code, 404)
-        self.assertNotContains(visitor.get("/login/"), "/account/register/")
+        for path in ("/login/", "/account/login/"):
+            response = visitor.get(path)
+            self.assertContains(response, "本站未开放自助注册")
+            self.assertNotContains(response, "/account/register/")
+
+    @override_settings(PUBLIC_REGISTRATION=True)
+    def test_login_links_to_open_registration(self):
+        visitor = Client()
+        for path in ("/login/", "/account/login/"):
+            response = visitor.get(path)
+            self.assertContains(response, 'href="/account/register/">创建账号</a>')
+            self.assertNotContains(response, "本站未开放自助注册")
+        self.assertContains(visitor.get("/account/register/"), "创建账号")
 
     @override_settings(PUBLIC_REGISTRATION=True)
     def test_registration_and_upload_limits_shared_by_aliases(self):

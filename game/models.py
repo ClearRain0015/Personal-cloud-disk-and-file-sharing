@@ -10,7 +10,7 @@ class Runner(models.Model):
     magnets = models.PositiveSmallIntegerField(default=0)
     exchange_date = models.DateField(null=True)
     points_exchanged = models.PositiveSmallIntegerField(default=0)
-    best_score = models.PositiveIntegerField('最高分', default=0)
+    best_score = models.PositiveBigIntegerField('最高分', default=0)
     best_at = models.DateTimeField('达成时间', null=True)
     current_run = models.UUIDField(null=True)
     started_at = models.DateTimeField(null=True)
@@ -18,8 +18,10 @@ class Runner(models.Model):
     rules_version = models.PositiveSmallIntegerField(default=1)
     equipped = models.CharField(max_length=10, blank=True)
     settled = models.BooleanField(default=False)
-    last_score = models.PositiveIntegerField(default=0)
-    last_coins = models.PositiveSmallIntegerField(default=0)
+    last_score = models.PositiveBigIntegerField(default=0)
+    last_coins = models.PositiveBigIntegerField(default=0)
+    progress = models.JSONField(default=dict, blank=True)
+    last_active_at = models.DateTimeField(null=True)
 
     class Meta:
         verbose_name = '跑酷成绩'

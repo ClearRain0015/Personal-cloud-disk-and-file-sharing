@@ -70,11 +70,23 @@ def start(request):
 @login_required
 @never_cache
 @require_POST
+def advance(request):
+    try:
+        data = json_object(request)
+        run_id = UUIDField().clean(data.get('run_id'))
+        return JsonResponse(services.advance_run(request.user, run_id, data.get('offset'), data.get('path')))
+    except ValidationError as exc:
+        return JsonResponse({'error': exc.messages[0]}, status=400)
+
+
+@login_required
+@never_cache
+@require_POST
 def settle(request):
     try:
         data = json_object(request)
         run_id = UUIDField().clean(data.get('run_id'))
-        result = services.settle(request.user, run_id, data.get('path'))
+        result = services.settle(request.user, run_id, data.get('path'), offset=data.get('offset', 0))
         result['leaders'] = [
             {'name': row.display_alias, 'score': row.best_score, 'mine': row.owner_id == request.user.pk}
             for row in leaders()

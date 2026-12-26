@@ -33,3 +33,5 @@ p{margin:0;color:#e0e8da}.note{font-size:.77rem;color:#bfcbbe;margin-top:15px}
 button.back-link{font:inherit;cursor:pointer}
 button.back-link:disabled{opacity:.7;cursor:wait}
 .lobby-link{display:inline-block;margin-top:14px;color:var(--gold);font-size:.86rem}
+
+.track-notice{position:fixed;z-index:4;bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);align-items:center;font-size:.84rem}

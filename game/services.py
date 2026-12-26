@@ -15,9 +15,12 @@ from .models import Runner
 TICK_MS = 400  # legacy 2D games already in progress
 RANKED_TICK_MS = 700
 LEGACY_RANKED_VERSION = 2
-RANKED_VERSION = 3
-RANKED_VERSIONS = (LEGACY_RANKED_VERSION, RANKED_VERSION)
-TICKS = 140
+BUNDLED_RANKED_VERSION = 3
+RANKED_VERSION = 4
+RANKED_VERSIONS = (LEGACY_RANKED_VERSION, BUNDLED_RANKED_VERSION, RANKED_VERSION)
+TICKS = 140  # legacy fixed-length runs only
+PAGE_TICKS = 64
+RESTART_IDLE_MS = 2 * PAGE_TICKS * RANKED_TICK_MS + 3000
 EXPIRES_MS = 15 * 60 * 1000
 COIN_RATE = 100
 DAILY_LIMIT = 10
@@ -26,11 +29,13 @@ ITEMS = {'shield': ('护盾', 'shields', 3), 'magnet': ('金币磁铁', 'magnets
 
 
 def course(seed):
-    # The browser receives a preview, but the settlement always rebuilds it from the stored seed.
-    rng = Random(seed)
+    return _course(Random(seed), 0, TICKS)
+
+
+def _course(rng, start, count):
     coin = 1
     rows = []
-    for tick in range(TICKS):
+    for tick in range(start, start + count):
         if tick < 4:
             coin = rng.choice(range(max(0, coin - 1), min(3, coin + 2)))
         elif tick % 12 == 4:
@@ -65,28 +70,43 @@ def evaluate(seed, equipped, path):
     return distance * 10 + coins * 5, coins
 
 
-def ranked_course(seed, *, rules_version=RANKED_VERSION):
-    bundle_rng = Random(seed + 2**31)
+def ranked_course(seed, *, rules_version=BUNDLED_RANKED_VERSION):
+    return _ranked_rows(seed, 0, course(seed), Random(seed + 2**31), rules_version)
+
+
+def endless_page(seed, start):
+    # Each aligned page is reproducible without replaying or holding earlier pages.
+    # With 64 rows the paired outer-lane coins (steps 4/5 mod 12) never split.
+    rows = _course(Random(f'runner-v4:{seed}:{start}:course'), start, PAGE_TICKS)
+    return _ranked_rows(seed, start, rows, Random(f'runner-v4:{seed}:{start}:coins'), RANKED_VERSION)
+
+
+def _ranked_rows(seed, start, course_rows, bundle_rng, rules_version):
     rows = []
-    for step, (coin, block) in enumerate(course(seed)):
+    for step, (coin, block) in enumerate(course_rows, start):
         hazard = '' if block < 0 else ('train', 'low', 'high')[(step + seed) % 3]
         # A coin behind a jump/duck barrier gives a reason to use vertical controls.
         if step % 4 == 0 and coin >= 0 and hazard in ('low', 'high'):
             block = coin
         row = [coin, block, hazard]
-        if rules_version == RANKED_VERSION:
+        if rules_version != LEGACY_RANKED_VERSION:
             row.append(bundle_rng.randint(3, 5) if coin >= 0 else 0)
         rows.append(row)
     return rows
 
 
-def evaluate_ranked(seed, equipped, path, *, rules_version=RANKED_VERSION):
+def evaluate_ranked(seed, equipped, path, *, rules_version=BUNDLED_RANKED_VERSION):
     if not isinstance(path, list) or not 1 <= len(path) <= TICKS:
         raise ValidationError('这一局的操作记录不完整。')
-    lane, coins, distance = 1, 0, 0
-    shield = equipped == 'shield'
-    coin_rows = 0
     rows = ranked_course(seed, rules_version=rules_version)
+    score, coins, _, _, _ = _replay_ranked(rows, equipped, path, rules_version=rules_version)
+    return score, coins
+
+
+def _replay_ranked(rows, equipped, path, *, rules_version, start=0, lane=1, shield=None):
+    if shield is None:
+        shield = equipped == 'shield'
+    score, coins = 0, 0
     for step, (row, action) in enumerate(zip(rows, path)):
         coin, block, hazard = row[:3]
         if not isinstance(action, list) or len(action) != 2:
@@ -112,13 +132,13 @@ def evaluate_ranked(seed, equipped, path, *, rules_version=RANKED_VERSION):
             if not shield:
                 if step + 1 != len(path):
                     raise ValidationError('撞到障碍之后不能继续计分。')
-                break
+                return score, coins, lane, shield, True
             shield = False
-        if coin >= 0 and (lane == coin or (equipped == 'magnet' and step < MAGNET_TICKS)):
-            coins += row[3] if rules_version == RANKED_VERSION else 1
-            coin_rows += 1
-        distance += 1
-    return distance * 10 + coin_rows * 5, coins
+        if coin >= 0 and (lane == coin or (equipped == 'magnet' and start + step < MAGNET_TICKS)):
+            coins += 1 if rules_version == LEGACY_RANKED_VERSION else row[3]
+            score += 5
+        score += 10
+    return score, coins, lane, shield, False
 
 
 def get_runner(owner):
@@ -131,10 +151,15 @@ def _start(owner, equipped):
     now = timezone.now()
     if runner.started_at:
         age = (now - runner.started_at).total_seconds()
-        previous_tick_ms = RANKED_TICK_MS if runner.rules_version in RANKED_VERSIONS else TICK_MS
-        if age < 2 or (not runner.settled and age < (TICKS * previous_tick_ms + 3000) / 1000):
+        if runner.rules_version == RANKED_VERSION:
+            idle_ms = (now - (runner.last_active_at or runner.started_at)).total_seconds() * 1000
+            in_progress = idle_ms < RESTART_IDLE_MS
+        else:
+            previous_tick_ms = RANKED_TICK_MS if runner.rules_version in RANKED_VERSIONS else TICK_MS
+            in_progress = age < (TICKS * previous_tick_ms + 3000) / 1000
+        if age < 2 or (not runner.settled and in_progress):
             raise ValidationError('上一局还未结束，请先结算或稍等后再开局。')
-    fields = ['current_run', 'seed', 'started_at', 'equipped', 'settled', 'rules_version']
+    fields = ['current_run', 'seed', 'started_at', 'equipped', 'settled', 'rules_version', 'progress', 'last_active_at']
     if equipped:
         _, field, _ = ITEMS[equipped]
         count = getattr(runner, field)
@@ -148,9 +173,12 @@ def _start(owner, equipped):
     runner.rules_version = RANKED_VERSION
     runner.equipped = equipped
     runner.settled = False
+    runner.progress = {}
+    runner.last_active_at = None
     runner.save(update_fields=fields)
     return {
-        'run_id': str(runner.current_run), 'rows': ranked_course(runner.seed), 'tick_ms': RANKED_TICK_MS,
+        'run_id': str(runner.current_run), 'rows': endless_page(runner.seed, 0) + endless_page(runner.seed, PAGE_TICKS),
+        'page_ticks': PAGE_TICKS, 'tick_ms': RANKED_TICK_MS,
         'equipped': equipped, 'magnet_ticks': MAGNET_TICKS, 'rules_version': RANKED_VERSION,
     }
 
@@ -162,23 +190,81 @@ def start(owner, equipped):
     return _start(owner, equipped)
 
 
-@transaction.atomic
-def settle(owner, run_id, path):
+def _locked_run(owner, run_id):
     runner = Runner.objects.select_for_update().filter(owner=owner, current_run=run_id).first()
     if not runner or not runner.started_at:
         raise ValidationError('这一局未找到或已经被新的一局替换。')
+    return runner
+
+
+def _check_expiry(runner, now):
+    if (now - (runner.last_active_at or runner.started_at)).total_seconds() * 1000 > EXPIRES_MS:
+        raise ValidationError('这一局已过期，请重新开局。')
+
+
+def _check_time(runner, now, steps, tick_ms):
+    if (now - runner.started_at).total_seconds() * 1000 + 250 < steps * tick_ms:
+        raise ValidationError('操作时间太短，请稍等再试。')
+
+
+def _endless_replay(runner, now, offset, path):
+    progress = runner.progress
+    if type(offset) is not int or offset != progress.get('steps', 0):
+        raise ValidationError('赛道进度不匹配，请重试。')
+    _check_time(runner, now, offset + len(path), RANKED_TICK_MS)
+    rows = [row for start in range(offset, offset + len(path), PAGE_TICKS)
+            for row in endless_page(runner.seed, start)]
+    score, coins, lane, shield, crashed = _replay_ranked(
+        rows, runner.equipped, path, rules_version=RANKED_VERSION, start=offset,
+        lane=progress.get('lane', 1), shield=progress.get('shield'),
+    )
+    return {
+        'steps': offset + len(path), 'lane': lane, 'shield': shield,
+        'score': progress.get('score', 0) + score, 'coins': progress.get('coins', 0) + coins,
+    }, crashed
+
+
+@transaction.atomic
+def advance_run(owner, run_id, offset, path):
+    runner = _locked_run(owner, run_id)
+    if runner.rules_version != RANKED_VERSION or runner.settled:
+        raise ValidationError('这一局不能继续补充赛道。')
+    if type(offset) is not int or not isinstance(path, list) or len(path) != PAGE_TICKS:
+        raise ValidationError('这一段的操作记录不完整。')
+    now = timezone.now()
+    _check_expiry(runner, now)
+    steps = runner.progress.get('steps', 0)
+    # A lost response can be retried with the same page. Never count it twice.
+    if not (offset + PAGE_TICKS == steps and path == runner.progress.get('last_path')):
+        progress, crashed = _endless_replay(runner, now, offset, path)
+        if crashed:
+            raise ValidationError('撞到障碍之后不能继续计分，请结算本局。')
+        runner.progress = {**progress, 'last_path': path}
+        runner.last_active_at = now
+        runner.save(update_fields=['progress', 'last_active_at'])
+        steps = progress['steps']
+    next_page = steps + PAGE_TICKS  # one page was already sent as a buffer
+    return {'steps': steps, 'rows_start': next_page, 'rows': endless_page(runner.seed, next_page)}
+
+
+@transaction.atomic
+def settle(owner, run_id, path, *, offset=0):
+    runner = _locked_run(owner, run_id)
     if not runner.settled:
         now = timezone.now()
-        age = (now - runner.started_at).total_seconds() * 1000
-        if age > EXPIRES_MS:
-            raise ValidationError('这一局已过期，请重新开局。')
-        ranked = runner.rules_version in RANKED_VERSIONS
-        if ranked:
-            score, coins = evaluate_ranked(runner.seed, runner.equipped, path, rules_version=runner.rules_version)
+        _check_expiry(runner, now)
+        if runner.rules_version == RANKED_VERSION:
+            if not isinstance(path, list) or len(path) > 2 * PAGE_TICKS or (not path and not runner.progress):
+                raise ValidationError('这一局的操作记录不完整。')
+            progress, _ = _endless_replay(runner, now, offset, path)
+            score, coins = progress['score'], progress['coins']
         else:
-            score, coins = evaluate(runner.seed, runner.equipped, path)
-        if age + 250 < len(path) * (RANKED_TICK_MS if ranked else TICK_MS):
-            raise ValidationError('结算时间太短，请稍等再试。')
+            ranked = runner.rules_version in RANKED_VERSIONS
+            if ranked:
+                score, coins = evaluate_ranked(runner.seed, runner.equipped, path, rules_version=runner.rules_version)
+            else:
+                score, coins = evaluate(runner.seed, runner.equipped, path)
+            _check_time(runner, now, len(path), RANKED_TICK_MS if ranked else TICK_MS)
         runner.settled = True
         runner.last_score = score
         runner.last_coins = coins

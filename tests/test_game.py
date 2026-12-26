@@ -10,7 +10,8 @@ from django.utils import timezone
 
 from game.models import Runner
 from game.services import (
-    LEGACY_RANKED_VERSION, MAGNET_TICKS, RANKED_VERSION, TICKS, course, evaluate, evaluate_ranked, ranked_course,
+    BUNDLED_RANKED_VERSION, LEGACY_RANKED_VERSION, MAGNET_TICKS, PAGE_TICKS, RANKED_VERSION, TICKS,
+    course, evaluate, evaluate_ranked, ranked_course,
 )
 from points.models import Entry, GameAction, PointsAccount
 
@@ -23,6 +24,18 @@ def change_lane(lane, target):
 def collect_first_rows(rows):
     lanes = [1] + [row[0] for row in rows[:4]]
     return [[change_lane(lane, target), 'run'] for lane, target in zip(lanes, lanes[1:])]
+
+
+def collect_page(rows, lane):
+    path, coins, score = [], 0, 0
+    for coin, block, hazard, count in rows:
+        target = coin if coin >= 0 else next(value for value in range(3) if value != block)
+        pose = {'low': 'jump', 'high': 'duck'}[hazard] if target == block else 'run'
+        path.append([change_lane(lane, target), pose])
+        lane = target
+        coins += count
+        score += 10 + 5 * (count > 0)
+    return path, lane, coins, score
 
 
 @override_settings(GAME_COIN_EXCHANGE=True)
@@ -62,7 +75,8 @@ class RunnerTests(TestCase):
     def test_server_scores_path_and_settles_only_once(self):
         run = self.begin()
         self.assertEqual(run['rules_version'], RANKED_VERSION)
-        self.assertEqual(len(run['rows']), TICKS)
+        self.assertEqual(run['page_ticks'], PAGE_TICKS)
+        self.assertEqual(len(run['rows']), 2 * PAGE_TICKS)
         moves = collect_first_rows(run['rows'])
         self.age_run()
         payload = {'run_id': run['run_id'], 'path': moves, 'score': 99999, 'coins': 99999}
@@ -89,7 +103,7 @@ class RunnerTests(TestCase):
         invalid = [
             [['<<', 'run']], [['>>', 'run']], [['>', 'run'], ['>', 'run']],
             [['>>>', 'run']], [['<>', 'run']], [[True, 'run']], [[2, 'run']],
-            [['', 'fly']], [['', {}]], [1], [['', 'run']] * (TICKS + 1),
+            [['', 'fly']], [['', {}]], [1], [['', 'run']] * (2 * PAGE_TICKS + 1),
         ]
         rows = run['rows']
         block = rows[4][1]
@@ -167,26 +181,107 @@ class RunnerTests(TestCase):
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual((response.json()['score'], response.json()['coins']), (score, picked))
 
-    def test_full_new_course_fits_settlement_and_keeps_score_scale(self):
+    def test_endless_run_crosses_old_finish_and_settles_after_fifteen_minutes(self):
         run = self.begin()
-        lane, picked, coin_rows = 1, 0, 0
-        path = []
-        for coin, block, hazard, count in run['rows']:
-            if coin >= 0:
-                self.assertIn(count, range(3, 6))
-                picked += count
-                coin_rows += 1
-                target = coin
-            else:
-                self.assertEqual(count, 0)
-                target = next(value for value in range(3) if value != block)
-            pose = {'low': 'jump', 'high': 'duck'}[hazard] if target == block else 'run'
-            path.append([change_lane(lane, target), pose])
-            lane = target
-        self.age_run(seconds=105)
-        response = self.post_json('settle', {'run_id': run['run_id'], 'path': path})
+        self.age_run(seconds=60)
+        lane, score, picked = 1, 0, 0
+        rows = run['rows']
+        for offset in range(0, 4 * PAGE_TICKS, PAGE_TICKS):
+            actions, lane, earned, segment_score = collect_page(rows[offset:offset + PAGE_TICKS], lane)
+            score += segment_score
+            picked += earned
+            payload = {'run_id': run['run_id'], 'offset': offset, 'path': actions}
+            response = self.post_json('advance', payload)
+            self.assertEqual(response.status_code, 200, response.content)
+            page = response.json()
+            self.assertEqual(page, self.post_json('advance', payload).json())
+            self.assertEqual(page['rows_start'], len(rows))
+            self.assertEqual(page['steps'], offset + PAGE_TICKS)
+            rows += page['rows']
+            self.assertEqual(Runner.objects.get().coins, 0)
+            # Keep the last activity fresh, while simulating a game whose total age is over 15 minutes.
+            self.age_run(seconds=1200)
+            self.assertEqual(self.post_json('start', {}).status_code, 400)
+        offset = 4 * PAGE_TICKS
+        actions, _, earned, tail_score = collect_page(rows[offset:offset + 11], lane)
+        payload = {'run_id': run['run_id'], 'offset': offset, 'path': actions}
+        response = self.post_json('settle', payload)
         self.assertEqual(response.status_code, 200, response.content)
-        self.assertEqual((response.json()['score'], response.json()['earned']), (TICKS * 10 + coin_rows * 5, picked))
+        result = response.json()
+        self.assertEqual(result, self.post_json('settle', payload).json())
+        self.assertGreater(result['score'], 1800)
+        self.assertEqual((result['score'], result['best']), (score + tail_score,) * 2)
+        self.assertEqual((result['earned'], result['coins']), (picked + earned,) * 2)
+        self.assertEqual(result['leaders'][0]['score'], result['score'])
+
+    def test_endless_progress_enforces_time_order_ownership_and_expiry(self):
+        run = self.begin()
+        path, _, _, _ = collect_page(run['rows'][:PAGE_TICKS], 1)
+        payload = {'run_id': run['run_id'], 'offset': 0, 'path': path}
+        self.assertEqual(self.post_json('advance', payload).status_code, 400)
+        self.age_run()
+        self.assertEqual(self.post_json('advance', {**payload, 'offset': PAGE_TICKS}).status_code, 400)
+        self.assertEqual(self.post_json('advance', {**payload, 'offset': False}).status_code, 400)
+        self.client.force_login(self.other)
+        self.assertEqual(self.post_json('advance', payload).status_code, 400)
+        self.client.force_login(self.owner)
+        self.assertEqual(self.post_json('advance', payload).status_code, 200)
+        self.assertEqual(self.post_json('advance', {**payload, 'path': [['', 'run']] * PAGE_TICKS}).status_code, 400)
+        self.assertEqual(self.post_json('settle', payload).status_code, 400)
+        Runner.objects.filter(owner=self.owner).update(last_active_at=timezone.now() - timedelta(minutes=16))
+        self.assertEqual(self.post_json('advance', payload).status_code, 400)
+        self.assertEqual(self.post_json('settle', {**payload, 'offset': PAGE_TICKS, 'path': []}).status_code, 400)
+        self.assertNotEqual(self.begin()['run_id'], run['run_id'])
+
+    def test_endless_shield_is_not_refilled_and_later_crash_can_settle(self):
+        Runner.objects.create(owner=self.owner, shields=1)
+        run = self.begin('shield')
+        self.age_run()
+        rows = run['rows']
+        # Stand in the obstacle lane on both the first page's final step and the next one's first.
+        path, lane, picked, score = collect_page(rows[:PAGE_TICKS - 1], 1)
+        coin, block, _, count = rows[PAGE_TICKS - 1]
+        path.append([change_lane(lane, block), 'run'])
+        self.assertEqual(self.post_json('advance', {'run_id': run['run_id'], 'offset': 0, 'path': path}).status_code, 200)
+        self.assertFalse(Runner.objects.get().progress['shield'])
+        crash = [change_lane(block, rows[PAGE_TICKS][1]), 'run']
+        tail = {'run_id': run['run_id'], 'offset': PAGE_TICKS}
+        self.assertEqual(self.post_json('advance', {**tail, 'path': [crash] + [['', 'run']] * (PAGE_TICKS - 1)}).status_code, 400)
+        self.assertEqual(self.post_json('settle', {**tail, 'path': [crash, ['', 'run']]}).status_code, 400)
+        response = self.post_json('settle', {**tail, 'path': [crash]})
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()['score'], score + 10 + 5 * (coin == block))
+        self.assertEqual(response.json()['earned'], picked + (count if coin == block else 0))
+
+    def test_endless_magnet_uses_absolute_steps_and_can_settle_empty_tail(self):
+        Runner.objects.create(owner=self.owner, magnets=1)
+        run = self.begin('magnet')
+        rows = run['rows']
+        self.age_run(seconds=100)
+        lane = 1
+        for offset in (0, PAGE_TICKS):
+            path = []
+            for coin, block, _, _ in rows[offset:offset + PAGE_TICKS]:
+                target = next(value for value in range(3) if value not in (coin, block))
+                path.append([change_lane(lane, target), 'run'])
+                lane = target
+            response = self.post_json('advance', {'run_id': run['run_id'], 'offset': offset, 'path': path})
+            self.assertEqual(response.status_code, 200, response.content)
+        response = self.post_json('settle', {'run_id': run['run_id'], 'offset': 2 * PAGE_TICKS, 'path': []})
+        self.assertEqual(response.status_code, 200, response.content)
+        active_rows = rows[:MAGNET_TICKS]
+        self.assertEqual(response.json()['earned'], sum(row[3] for row in active_rows))
+        self.assertEqual(response.json()['score'], 2 * PAGE_TICKS * 10 + 5 * sum(row[3] > 0 for row in active_rows))
+
+    def test_v3_in_progress_run_keeps_original_coin_bundles(self):
+        run_id = uuid4()
+        Runner.objects.create(owner=self.owner, current_run=run_id, seed=1,
+                              started_at=timezone.now() - timedelta(seconds=80), rules_version=BUNDLED_RANKED_VERSION)
+        row = ranked_course(1, rules_version=BUNDLED_RANKED_VERSION)[0]
+        path = [[change_lane(1, row[0]), 'run']]
+        response = self.post_json('settle', {'run_id': str(run_id), 'path': path})
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual((response.json()['score'], response.json()['earned']), (15, row[3]))
 
     def test_ranked_course_replays_jump_duck_and_shield(self):
         for seed in (0, 1, 2):
