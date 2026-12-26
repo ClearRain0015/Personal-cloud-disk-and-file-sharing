@@ -1,0 +1,13 @@
+{% extends "admin/base_site.html" %}
+{% load l10n %}
+{% block content %}
+  <p>已选择 {{ selected|length }} 条记录。{{ note }}</p>
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="{{ operation }}">
+    {% for pk in selected %}<input type="hidden" name="{{ checkbox }}" value="{{ pk|unlocalize }}">{% endfor %}
+    <input type="hidden" name="confirm" value="yes">
+    <input type="submit" value="确认{{ title }}">
+    <a href="{{ request.get_full_path }}">取消</a>
+  </form>
+{% endblock %}

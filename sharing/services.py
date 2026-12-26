@@ -85,14 +85,19 @@ def locked_link(share_id):
 
 
 @transaction.atomic
-def revoke_link(request, share_id):
+def revoke_link(request, share_id, *, operator=False):
+    if operator and not (request.user.is_staff and request.user.has_perm("sharing.change_sharelink")):
+        raise ResourceUnavailable("无权执行此操作。")
     share = locked_link(share_id)
-    if share is None or share.file.owner_id != request.user.pk:
+    if share is None or (not operator and share.file.owner_id != request.user.pk):
         raise ResourceUnavailable("找不到该分享。")
     if share.revoked_at is None:
         share.revoked_at = timezone.now()
         share.save(update_fields=["revoked_at"])
-        record(request, Event.SHARE_REVOKE, object_type="share", object_id=share.pk)
+        record(request, Event.SHARE_REVOKE, object_type="share", object_id=share.pk,
+               reason="运维撤销" if operator else "")
+        return True
+    return False
 
 
 def _remember(request, share, *, granted):

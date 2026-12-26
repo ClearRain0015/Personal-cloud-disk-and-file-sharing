@@ -307,14 +307,24 @@ JPEG、PNG 和 UTF-8 文本支持预览。PDF 可创建下载分享。创建成�
 
 审计列表每页 30 条，按时间倒序。无效或越界页码返回 `404`，Django 也接受 `page=last`。系统审计和个人记录共用模板。
 
+<a id="ops"></a>
+
 ### Django Admin 入口
 
-`/ops/` 使用项目注册的 Django Admin，面向活跃工作人员。账号管理需要超级用户，审计模型需要查看权限，编辑表单以 Django Admin 当前生成的字段和控件为准。可以从新前端链接到这些页面。
+`/ops/` 使用项目注册的 Django Admin，面向活跃工作人员。账号管理需要超级用户，审计模型需要查看权限，编辑表单以 Django Admin 当前生成的字段和控件为准。普通登录模板和旧版 `/login/` 均显示“用户登录”和“管理员登录”两个入口。重写前端时链接到 `{% url 'operations:login' %}`，服务端用 `AdminAuthenticationForm` 校验启用状态与工作人员身份。后台登录成功、拒绝及首次限流记录的 `object_type` 为 `operations`。
+
+后台入口只对已启用且具有 `is_staff` 的用户开放。超级用户可分配工作人员及模型权限。普通工作人员仅能看到有权查看的模块。对分享和跑酷模型，授予相应的修改权限只开放下表中的专项操作，后台表单无法任意改写记录。
 
 | 方法和路径 | 用途与响应 |
 | --- | --- |
-| GET `/ops/`、`/ops/auth/`、`/ops/audit/` | 后台首页和两个模块首页，HTML。未登录会经后台登录入口跳往项目登录页；已登录的普通账号访问后台登录入口返回 `403`。 |
-| GET `/ops/login/` | `302` 到 `/account/login/`，携带指定的 `next`，默认回后台首页。 |
+| GET `/ops/`、`/ops/auth/`、`/ops/audit/` | 后台首页与模块页。未登录跳转到 `/ops/login/?next=…`。已登录的普通账号跟随跳转后返回 `403`。 |
+| GET、POST `/ops/login/` | GET 展示管理员登录。POST 提交 `username`、`password`、CSRF 和可选 `next`。成功 `302` 回站内运维页，默认 `/ops/`。无效账号或非工作人员返回 `200` 和表单错误，限流返回 `429`。与普通登录共用账号及 IP 计数。已登录的工作人员访问此入口直接返回后台。 |
+| GET `/ops/drive/drivespace/` | `drive.view_drivespace` 查看每个账号的已用和总容量。 |
+| GET `/ops/points/pointsaccount/`、`/ops/points/entry/` | 分别需要 `points.view_pointsaccount`、`points.view_entry`。查询积分余额、已兑换容量和逐笔流水。 |
+| GET `/ops/sharing/delivery/` | `sharing.view_delivery` 核对交付名称、摘要、接收人、放行与签收时间。 |
+| GET、POST `/ops/sharing/sharelink/` | `sharing.view_sharelink` 查看规则与计数。`sharing.change_sharelink` 可执行 `revoke`，撤销立即影响后续访问，保留原签收记录。 |
+| GET、POST `/ops/game/runner/` | `game.view_runner` 查询玩家成绩、金币和库存。`game.change_runner` 可执行 `reset_alias`，恢复玩家编号，保留当前进度、最高分和资产。 |
+| GET、POST `/ops/content_safety/rule/`、`/ops/content_safety/scan/` | 按权限维护规则或批量 `rescan`。复检重新排队，待检期间文件不能下载或分享。 |
 | POST `/ops/logout/` | 复用项目退出，通常 `302` 到项目登录。 |
 | GET、POST `/ops/password_change/` | 工作人员修改自己的密码，表单 `old_password`、`new_password1`、`new_password2`。成功跳转到下行。 |
 | GET `/ops/password_change/done/` | 改密完成页。 |
@@ -328,6 +338,7 @@ JPEG、PNG 和 UTF-8 文本支持预览。PDF 可创建下载分享。创建成�
 
 Admin 路由的 `{id}` 为对象主键。框架还注册以下辅助路径。
 
+- 分享撤销和昵称重置使用后台列表页表单。勾选同一页的记录，提交 `action`、一个或多个 `_selected_action` 及 CSRF 字段，返回确认页。确认页再次 POST 所选编号、操作名和 `confirm=yes`。每次请求均检查权限。操作记录写入 `audit.AuditLog`。普通用户的撤销接口仍只允许本人撤销自己的分享。
 - `/ops/auth/user/{id}/` 与 `/ops/audit/auditlog/{id}/` 是对应 `change/` 的重定向入口。
 - `/ops/auth/user/{id}/delete/`、`/ops/audit/auditlog/add/`、`/ops/audit/auditlog/{id}/delete/` 由模型权限拒绝。审计变更页的 POST 同样被拒绝。
 - `/ops/jsi18n/` 提供后台用的 i18n JavaScript。`/ops/autocomplete/` 是 Django Admin 的辅助组件入口，取决于模型字段配置。`/ops/r/{content_type_id}/{object_id}/` 是框架对象跳转入口。
@@ -340,7 +351,7 @@ Admin 路由的 `{id}` 为对象主键。框架还注册以下辅助路径。
 | 模板 | 主要变量 |
 | --- | --- |
 | `base.html` | `request`、`user`、`perms`、`messages`。用 `user.is_authenticated` 判断登录导航，`messages` 显示跳转反馈。 |
-| `accounts/form.html` | `form`、`title`、`action`；登录有 `next`，限流有 `notice`，特定页面设置 `login_page`、`registration` 或 `profile`。 |
+| `accounts/form.html` | `form`、`title`、`action`；登录有 `next`，限流有 `notice`，管理员入口设置 `operator_login`，特定页面设置 `login_page`、`registration` 或 `profile`。 |
 | `drive/browse.html` | `space`、`folder`、`trail`（根到当前目录的面包屑）、`page_obj`（文件）、`folder_page`（子目录）、`query`。 |
 | `drive/form.html` | `title`、`form`、`action`、`back`（返回目录 UUID）；上传错误页带 `upload`。 |
 | `drive/detail.html`、`drive/purge.html` | 两页都有 `file`。详情页还提供 `risk`，可预览时提供 `image` 或 `text`、`truncated`。 |

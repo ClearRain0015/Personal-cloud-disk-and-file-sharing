@@ -252,7 +252,8 @@ class OperationsTests(TestCase):
 
     def test_operations_reuses_login_and_denies_regular_accounts(self):
         response = self.client.get(reverse("operations:index"), follow=True)
-        self.assertEqual(response.request["PATH_INFO"], reverse("accounts:login"))
+        self.assertEqual(response.request["PATH_INFO"], reverse("operations:login"))
+        self.assertContains(response, "登录运维后台")
         self.client.force_login(self.member)
         self.assertEqual(self.client.get(reverse("operations:index"), follow=True).status_code, 403)
 

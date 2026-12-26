@@ -1,14 +1,16 @@
 import unicodedata
+from urllib.parse import unquote, urlsplit
 
 from django.conf import settings
 from django.contrib import messages
+from django.contrib.admin.forms import AdminAuthenticationForm
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.auth.views import LoginView, LogoutView, PasswordChangeView
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.http import Http404
 from django.shortcuts import redirect
-from django.urls import reverse_lazy
+from django.urls import reverse, reverse_lazy
 from django.views.decorators.debug import sensitive_post_parameters
 from django.views.generic import CreateView, UpdateView
 from django.utils.decorators import method_decorator
@@ -58,6 +60,7 @@ class RegisterView(CreateView):
 
 class AccountLoginView(LoginView):
     template_name = "accounts/form.html"
+    audit_scope = ""
     extra_context = {"title": "登录网盘", "action": "登录", "login_page": True}
 
     def post(self, request, *args, **kwargs):
@@ -68,7 +71,7 @@ class AccountLoginView(LoginView):
         )
         if decision is not AttemptDecision.ALLOW:
             if decision is AttemptDecision.FIRST_DENIAL:
-                record(request, Event.LOGIN, Result.LIMITED)
+                record(request, Event.LOGIN, Result.LIMITED, object_type=self.audit_scope)
             context = self.get_context_data(form=self.form_class(request=request))
             context["notice"] = "登录尝试次数过多，请稍后再试。"
             return self.render_to_response(context, status=429, headers={"Retry-After": "900"})
@@ -76,12 +79,31 @@ class AccountLoginView(LoginView):
 
     def form_valid(self, form):
         response = super().form_valid(form)
-        record(self.request, Event.LOGIN, actor=form.get_user())
+        record(self.request, Event.LOGIN, actor=form.get_user(), object_type=self.audit_scope)
         return response
 
     def form_invalid(self, form):
-        record(self.request, Event.LOGIN, Result.DENIED)
+        record(self.request, Event.LOGIN, Result.DENIED, object_type=self.audit_scope)
         return super().form_invalid(form)
+
+
+class OperationsLoginView(AccountLoginView):
+    form_class = AdminAuthenticationForm
+    audit_scope = "operations"
+    extra_context = {
+        "title": "管理员登录", "action": "登录运维后台", "login_page": True, "operator_login": True,
+    }
+
+    def get_redirect_url(self):
+        target = super().get_redirect_url()
+        path = unquote(urlsplit(target).path)
+        if (target.startswith(reverse("operations:index")) and ".." not in path.split("/")
+                and "\\" not in path and path != reverse("operations:login")):
+            return target
+        return ""
+
+    def get_default_redirect_url(self):
+        return reverse("operations:index")
 
 
 class AccountLogoutView(LogoutView):

@@ -274,6 +274,18 @@ form ul:not(.errorlist) { font-size: 13px; color: var(--muted); padding-left: 1.
 .auth main { width: min(390px,78%); align-self: center; margin: 0 auto; padding: 44px 0; }
 .auth .panel { padding: 0; border: none; margin: 0; }
 .auth h1 { font-size: 31px; margin: 12px 0 30px; }
+.login-modes {
+  display: flex; gap: 4px; margin: 16px 0 20px; padding: 4px; border-radius: 12px;
+  background: color-mix(in srgb, var(--blue) 9%, transparent);
+}
+.login-modes a {
+  flex: 1; display: flex; justify-content: center; align-items: center; gap: 5px;
+  min-height: 40px; border-radius: 9px; font-size: 14px; font-weight: 550; color: var(--muted);
+}
+.login-modes a:hover { color: var(--blue); text-decoration: none; }
+.login-modes a[aria-current] { background: var(--surface, white); color: var(--blue); box-shadow: 0 2px 7px #10245214; }
+.login-modes .icon { width: 16px; height: 16px; }
+@media (max-width: 600px) { .auth .login-modes { margin-top: 0; } }
 .auth .primary { width: 100%; margin-top: 12px; min-height: 47px; font-size: 16px; gap: 16px; }
 .auth .button .icon { transition: translate .2s; }
 .auth .button:hover .icon { translate: 5px; }

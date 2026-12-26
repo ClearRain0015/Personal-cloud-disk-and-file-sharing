@@ -1,31 +1,51 @@
 from django.contrib.admin import AdminSite, ModelAdmin, action
 from django.contrib.auth import get_user_model
 from django.contrib.auth.admin import UserAdmin
-from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import Count
-from django.urls import reverse
+from django.shortcuts import redirect
 from django.utils import timezone
 
-from accounts.views import AccountLogoutView
+from accounts.views import AccountLogoutView, OperationsLoginView
 from audit.models import AuditLog, Event
 from audit.services import record
 from content_safety.models import Rule, Scan, State
 from content_safety.operations import RuleAdmin
-from drive.models import FileStatus, StoredFile
+from drive.models import DriveSpace, FileStatus, StoredFile
 from game.models import Runner
+from points.models import Entry, PointsAccount
+from sharing.models import Delivery, ShareLink
+
+from .operations_records import (
+    DeliveryAdmin, EntryAdmin, PointsAdmin, RunnerAdmin, ShareAdmin, SpaceAdmin,
+)
 
 
 class OperationsSite(AdminSite):
     site_header = "网盘运维"
     site_title = "网盘运维"
-    index_title = "账号与审计"
+    index_title = "网盘运维中心"
+
+    def get_app_list(self, request, app_label=None):
+        apps = super().get_app_list(request, app_label)
+        labels = {"drive": "网盘", "sharing": "分享与交付", "game": "跑酷", "points": "积分",
+                  "content_safety": "内容安全", "audit": "操作审计"}
+        for app in apps:
+            app["name"] = labels.get(app["app_label"], app["name"])
+            for item in app["models"]:
+                if item["model"] is AuditLog:
+                    item["name"] = "审计日志"
+                elif title := getattr(self.get_model_admin(item["model"]), "title", None):
+                    item["name"] = title
+        return apps
 
     def login(self, request, extra_context=None):
         if request.user.is_authenticated and not self.has_permission(request):
             raise PermissionDenied
-        return redirect_to_login(request.GET.get("next") or reverse("operations:index"))
+        if request.user.is_authenticated:
+            return redirect("operations:index")
+        return OperationsLoginView.as_view()(request)
 
     def logout(self, request, extra_context=None):
         return AccountLogoutView.as_view()(request)
@@ -120,23 +140,9 @@ operations.register(get_user_model(), OperationsUserAdmin)
 operations.register(AuditLog, OperationsAuditAdmin)
 operations.register(Rule, RuleAdmin)
 operations.register(Scan, ScanAdmin)
-
-
-class RunnerAdmin(ModelAdmin):
-    list_display = ("display_alias", "owner", "best_score", "best_at", "coins")
-    ordering = ("-best_score", "best_at", "pk")
-    list_select_related = ("owner",)
-    search_fields = ("alias", "owner__username")
-    fields = readonly_fields = ("owner", "alias", "best_score", "best_at", "coins", "shields", "magnets")
-
-    def has_add_permission(self, request):
-        return False
-
-    def has_change_permission(self, request, obj=None):
-        return False
-
-    def has_delete_permission(self, request, obj=None):
-        return False
-
-
+operations.register(DriveSpace, SpaceAdmin)
+operations.register(ShareLink, ShareAdmin)
+operations.register(Delivery, DeliveryAdmin)
+operations.register(PointsAccount, PointsAdmin)
+operations.register(Entry, EntryAdmin)
 operations.register(Runner, RunnerAdmin)
