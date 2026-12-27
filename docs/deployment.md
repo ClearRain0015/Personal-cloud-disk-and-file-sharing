@@ -1,13 +1,28 @@
 # Ubuntu 部署手册
 
-示例以 Ubuntu 24.04、Python 3.12、MySQL 8.4 LTS 和独立域名 drive.example.com 为基线。将域名替换为实际 DNS 名称。防火墙对外开放 80/443，SSH 仅向运维来源开放，MySQL 只监听本机地址。
+新机部署采用 Ubuntu 24.04、Python 3.12 和 MySQL 8.4 LTS。请将示例域名 `drive.example.com` 换成实际域名。对外开放 80/443，SSH 仅允许运维地址访问，MySQL 只监听本机。
+
+<a id="deployment-scope"></a>
+## 部署图与适用环境
+
+![课堂验收环境部署图](uml/deployment.svg)
+
+[部署图源文件](uml/deployment.puml)沿用 2026-12-13 课堂验收时的配置。各环境的版本和用途如下。
+
+| 用途 | 运行环境 | 代码来源与验证范围 |
+| --- | --- | --- |
+| 课堂验收记录 | Ubuntu 22.04、Python 3.10、MySQL 8.0 | 图中的 `develop-modular` 为当时更新分支。本次没有登录云主机复核 |
+| 新机部署方案 | Ubuntu 24.04、Python 3.12、MySQL 8.4 LTS | 使用本包源码，按下文配置 Nginx、uWSGI、扫描服务和维护任务。若从 Git 部署，先确认版本与提交包一致 |
+| 本次本地复核 | Windows、Python 3.14.7、MySQL 8.0.46 | 使用提交包源码及 Django 测试客户端，验证迁移、自动化测试与[备份恢复](test-report.md#restore-s23) |
+
+本地复现请参照[环境变量示例](../.env.example)和[运行步骤](../README.md)。自动发布和证书续期由云主机负责，包内不含真实凭据。
 
 ## 切换到 main 整合版
 
-课堂机的自动更新任务仍跟踪 `develop-modular`。合并到 `main` 不会自动切换线上代码。部署整合版时应同步调整发布任务跟踪的分支，并在独立环境按下文验证。
+课堂验收时自动更新任务跟踪 `develop-modular`。切换到 `main` 前，先在独立环境验证，再修改发布任务跟踪的分支。
 
-1. 备份数据库与私有目录。原 MySQL 环境执行 `migrate`，核对 `showmigrations sharing` 中 `0004_share_request_id` 已应用。原 SQLite 环境请先读[数据差异](技术文档.md)。
-2. 确定是否对外开放注册。整合版默认 `DRIVE_PUBLIC_REGISTRATION=1`，设为 `0` 可关闭注册。按下文执行 `collectstatic` 并重启应用，确保入口脚本与路由同步更新。
+1. 备份数据库和私有目录。MySQL 环境先执行 `python manage.py migrate`，再用 `python manage.py showmigrations` 确认所有迁移均已生效，包括 `sharing.0005_delivery_windows_name_length`。SQLite 旧项目需另建 MySQL 库，导入并核对历史数据。
+2. 公开注册默认开启，设置 `DRIVE_PUBLIC_REGISTRATION=0` 可关闭。执行 `collectstatic` 后重启应用。
 3. 参照 [Nginx 模板](../deploy/nginx/cloud-drive.conf)在 `http` 上下文更新 `map` 和日志格式，检查 HTTP 与 HTTPS 站点的访问日志均隐藏 `/s/` 下的令牌。执行 `nginx -t` 后重新加载配置。旧路径会把令牌发给反向代理，外层代理及错误日志也要单独检查。新建分享统一使用带 `#` 的链接。
 
 ## 运行环境升级要求
@@ -16,9 +31,9 @@
 
 在独立环境准备 Python 3.12、同版本的 uWSGI Python 插件及新虚拟环境。先核对备份可恢复，再按下文安装、检查和切换。用应用与扫描服务各自的解释器执行 `.venv/bin/python -c "import sys, PIL; print(sys.version, PIL.__version__)"`，确认 Pillow 为 13.0.0。验证上传、后台检测、图片预览和原件下载，保留原环境供回滚。不要直接覆盖运行中的虚拟环境。
 
-## 课堂环境配置
+## 课堂环境配置与回滚方案
 
-[部署图](uml/deployment.puml) 对应 2026-12-13 验收的云主机。后文的域名示例面向新主机，已有云主机使用 IP 证书，保留现有证书路径、80 端口验证目录及自动续期任务。
+课堂云主机使用 IP 证书，需保留证书路径、80 端口验证目录及自动续期任务。下文的域名示例用于新主机。
 
 | 项目 | 课堂环境 |
 | --- | --- |
@@ -97,7 +112,7 @@ DB_PORT=3306
 PRIVATE_STORAGE_ROOT=/var/lib/cloud-drive
 ~~~
 
-migrate.env 采用相同配置，只将 DB_USER、DB_PASSWORD 换成迁移账号的凭据。若需要调整单文件大小，将 UPLOAD_MAX_BYTES 与 Nginx client_max_body_size 同步，给 multipart 留出开销。
+migrate.env 采用相同配置，只将 DB_USER、DB_PASSWORD 换成迁移账号的凭据。若需要调整整批上传的总字节上限，将 UPLOAD_MAX_BYTES 与 Nginx client_max_body_size 同步，给 multipart 留出开销。
 
 ~~~bash
 sudo systemd-run --wait --pipe --uid=cloud-drive \

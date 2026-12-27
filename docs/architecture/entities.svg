@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1020 613" width="1020" height="613" role="img" aria-label="02   数据关系  /  箭头从主体指向关联数据">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1020 613" width="1020" height="613" role="img" aria-label="02   数据关系  /  主要实体及其关联">
 <defs><marker id="arr" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8z" fill="#547089"/></marker></defs>
 <rect width="100%" height="100%" rx="16" fill="#FAFCFF"/>
 <g font-family="Microsoft YaHei, PingFang SC, sans-serif">
-<text x="24" y="36" text-anchor="start" font-size="23" font-weight="700" fill="#15304B">02   数据关系  /  箭头从主体指向关联数据</text>
+<text x="24" y="36" text-anchor="start" font-size="23" font-weight="700" fill="#15304B">02   数据关系  /  主要实体及其关联</text>
 <rect x="24" y="66" width="282" height="82" rx="12" fill="#E0F6F2" stroke="#087B74" stroke-width="1.6"/>
 <text x="165" y="98" text-anchor="middle" font-size="18" font-weight="700" fill="#15304B">DriveSpace · 每人至多 1 个</text>
 <text x="165" y="126" text-anchor="middle" font-size="16" font-weight="400" fill="#087B74">配额、占用、根目录</text>

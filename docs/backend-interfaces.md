@@ -1,16 +1,16 @@
 # 后端接口与前端接入手册
 
-适用版本为 `main` 整合版。旧前端迁移请先看[新旧接口对照表](#legacy)。路径以应用部署在站点根目录为例。本文记录浏览器可用的 HTTP 入口、表单字段、响应行为和 Django 模板上下文。
+本手册列出 `main` 分支的 HTTP 路由、表单字段、响应和模板变量。示例假定应用部署在站点根目录。旧版接口见[新旧接口对照表](#legacy)。
 
 ## 1. 前端接入方式
 
-页面路由输出 Django 渲染的 HTML、重定向或文件内容。**要重写界面并保留 Python 后端，可以在 `templates/` 和 `static/` 中替换页面、样式及脚本**，继续使用现有 URL 名称、模板变量和表单字段。模板通过 `{% url ... %}` 生成地址，通过 `{% static ... %}` 加载资源。
+页面、样式和脚本分别位于 `templates/` 与 `static/`。前端改版时保留 URL 名称、模板变量和表单字段。模板通过 `{% url ... %}` 生成地址，通过 `{% static ... %}` 加载资源。
 
-同源前端可通过以下 JSON 接口读取会话、目录和容量，通过页面表单提交上传、移动和分享等操作。
+同源页面通过 JSON 接口查询会话、目录和容量，上传、移动和分享则提交页面表单。
 
 ### 同源 JSON 查询接口（v1）
 
-以站点根目录的 `/api/v1/` 为前缀，使用浏览器现有的 Django Session。这三个 GET 请求无需 CSRF 字段。响应为 `application/json`，带 `Cache-Control: private, no-store`。用户可通过原登录页面建立会话。
+三个 GET 接口均以 `/api/v1/` 开头，沿用 Django 登录会话，无需 CSRF 字段。响应类型为 `application/json`，缓存策略为 `Cache-Control: private, no-store`。
 
 | 方法与路径 | URL 名称 | 用途 |
 | --- | --- | --- |
@@ -18,7 +18,7 @@
 | GET `/api/v1/drive/space/` | `api:space` | 查询本人空间。返回根目录 UUID、总配额、已用和可用字节。新账号首次读取会初始化根目录和默认配额。 |
 | GET `/api/v1/drive/folders/` | `api:folders` | 列出本人根目录。可选 `folder_id` 指定子目录，`page` 翻文件页，`directories` 翻文件夹页，`q` 按文件名搜索，`sort` 指定排序。 |
 
-**空间示例**（剩余量为总配额减去已用量）
+**空间查询示例**
 
 ~~~json
 {"root_folder_id":"a5e7434a-aca2-42cb-8661-d62fb581dba3","quota_bytes":1073741824,"used_bytes":2048,"available_bytes":1073739776}
@@ -41,7 +41,16 @@
 }
 ~~~
 
-`trail` 按根目录到当前目录排列。子目录条目与 `folder` 的字段相同。网页与 JSON 接口共用 `sort` 参数。默认值 `default` 或无效值按文件夹名称升序、文件创建时间倒序排列。`name` 和 `reverse` 按名称升序和降序排列，`recent` 和 `oldest` 按创建时间倒序和升序排列。`largest` 和 `smallest` 按文件大小降序和升序排列，文件夹仍按名称升序排列。排序先于分页。两组列表独立分页，每页 25 条，页码从 1 开始；非整数取第一页，整数超出范围取最后一页。空列表的 `pages` 为 1。提供非空 `q` 时在本人全部可用文件中搜索，`folders.items` 为空，文件的 `folder_id` 可用于定位。后端会去掉查询词首尾空白，再取前 120 个字符。
+`trail` 从根目录排到当前目录。子目录与 `folder` 的字段相同。页面和 JSON 接口共用 `sort`，先排序后分页。
+
+| 排序参数 | 顺序 |
+| --- | --- |
+| `default` 或无效值 | 目录按名称升序，文件按创建时间倒序 |
+| `name`、`reverse` | 名称升序、降序 |
+| `recent`、`oldest` | 创建时间倒序、升序 |
+| `largest`、`smallest` | 文件大小降序、升序，目录按名称升序 |
+
+两组列表独立分页，每页 25 条，从 1 开始。非整数页码取首页，越界整数取末页，空列表的 `pages` 为 1。搜索词 `q` 去除首尾空白后取前 120 个字符。非空时搜索本人全部可用文件，`folders.items` 为空，可用 `folder_id` 定位文件。
 
 这三个入口使用 GET。受保护接口的会话失效时返回 401，示例为 `{"error":{"code":"login_required","message":"请先登录。"}}`。目录编号格式错误返回 400（`invalid_folder_id`），目录不存在或不属于当前用户返回 404（`folder_not_found`）。其他方法到达视图时返回 405（`method_not_allowed`，`Allow: GET`）；缺少 CSRF 令牌的写请求可能先由站点中间件返回 403。
 
@@ -68,7 +77,7 @@ loadDrive();
 
 ### 积分签到与容量兑换（v1）
 
-每日按上海时间零点换日，签到得 10 分。每次花 50 分永久增加 100 MiB，累计上限为 1 GiB。按整包兑换最多 10 次，共 1000 MiB。剩余的 24 MiB 不足一包。积分只影响总容量，单文件大小限制仍由上传配置决定。
+按上海时间每日零点重置签到状态。每天签到得 10 分，50 分可永久扩容 100 MiB，最多兑换 10 次。扩容不改变上传限制。
 
 | 方法与路径 | URL 名称 | 接入说明 |
 | --- | --- | --- |
@@ -100,7 +109,7 @@ loadDrive();
 }
 ~~~
 
-**处理重复提交**。一次兑换意图生成一个 UUID，提交前保存，重复点击、超时重试和刷新恢复时复用它。用户明确发起下一笔兑换时才换 UUID。首次成功和重复请求都返回 200，首次 `created=true`，同日重复签到或同账号重放已成功的兑换返回 `created=false` 与原流水。即使余额已经用尽或已到上限，也能取回原结果。`balance_after` 是当时的余额，操作后重新查询积分概览与 `/api/v1/drive/space/` 获取最新值。
+**重复提交**　每笔兑换使用一个 UUID，重试时沿用原编号。首次成功返回 200 和 `created=true`。同日重复签到或重复提交已成功的兑换，均返回 200、`created=false` 和原流水，不受当前余额或上限影响。`balance_after` 是交易时的余额。最新数据见积分概览和 `/api/v1/drive/space/`。
 
 **同源调用示例**。先登录并从积分概览取得 CSRF 令牌。下方函数接收由调用方保存的兑换编号。
 
@@ -123,7 +132,7 @@ async function redeemPack(requestId) {
 
 所有积分接口要求登录。未登录返回 401，写请求缺失 CSRF 令牌可能先收到 Django 的 403 页面。兑换请求格式错误返回 400（`invalid_request_id`）或 415（`invalid_content_type`）。余额不足和超过整包上限均返回 409，错误码分别为 `insufficient_points`、`limit_reached`。失败的兑换不扣分、不占用请求编号。
 
-**页面和表单**。GET `/points/`（`points:index`）展示 `summary`、`space`、`page_obj` 和本页生成的 `request_id`。POST `/points/check-in/`（`points:check_in`）执行签到，POST `/points/redeem/`（`points:redeem`）提交隐藏字段 `request_id`。两者均使用 CSRF 表单令牌，处理后跳回积分中心。
+**页面与表单**　GET `/points/`（`points:index`）展示 `summary`、`space`、`page_obj` 和本页生成的 `request_id`。POST `/points/check-in/`（`points:check_in`）执行签到，POST `/points/redeem/`（`points:redeem`）提交隐藏字段 `request_id`。两者均使用 CSRF 表单令牌，处理后跳回积分中心。
 
 ### 文件检测、限制分享与下载确认
 
@@ -153,7 +162,7 @@ GET `/api/v1/drive/files/{file_id}/safety/`（`api:file_safety`）读取本人�
 | `landline` | 带区号且有分隔符或区号括号的固定电话 |
 | `lexicon_cheating`、`lexicon_fraud`、`lexicon_weapons`、`lexicon_adult` | [内置词表](../content_safety/lexicon/README.md)分类命中，默认限制为指定账号分享 |
 
-这些模式只识别文本特征，不核验证件真伪、地址归属或号码持有人。OCR 和原生文本都可能产生匹配，计数表示命中次数，不代表人数。
+计数表示正文和 OCR 文本中匹配的次数，不能用于统计人数或核实证件、地址和号码归属。
 
 | state | 前端处理 |
 | --- | --- |
@@ -166,7 +175,7 @@ GET `/api/v1/drive/files/{file_id}/safety/`（`api:file_safety`）读取本人�
 
 **上传**。EXE 需在用户确认来源后提交 `confirm_executable=on`，缺少确认返回 400。受限文件上传成功后仍占用空间。通过检测前可删除。已隔离文件的恢复也受限制。
 
-**下载**。文件所有者先 GET 原下载地址，访客仍用 POST。需要确认时返回 200 HTML 确认表单，附件则带 `Content-Disposition: attachment`。用户确认后，将表单的 `confirmation` 和 CSRF 字段 POST 到原地址。确认凭证有效期为 5 分钟，绑定当前会话、文件、分享、版本及检测结果。无效或过期时重新显示确认表单。确认页不计入下载次数。每次读取分享都复核当前策略，隔离后旧链接失效。
+**下载**　所有者用 GET，访客用 POST。附件响应含 `Content-Disposition: attachment`。如需确认，服务器返回 200 和 HTML 表单。用户确认后，向原地址 POST `confirmation` 和 CSRF 字段。凭证有效期 5 分钟，绑定会话、文件、分享、版本和检测结果。凭证失效时重新显示表单，确认页不计次。每次访问都会复核策略，文件隔离后旧链接失效。
 
 **运维**。`/ops/content_safety/rule/` 管理关键词、例外短语、扩展名和 SHA-256 禁用列表。可在关键词表单中每行添加一条，最多 500 条。例外短语只覆盖其范围内的关键词。规则变更会触发复检。`/ops/content_safety/scan/` 按状态查看最近一次检测、命中和重试信息，有修改权限的运维人员可选择文件重新检测。重新检测通过后解除隔离。
 
@@ -234,9 +243,13 @@ HTTP 表中列的是业务用法。Django 通用页面可额外处理 HEAD/OPTIO
 - UTF-8 文本：`.txt`、`.md`、`.csv`、`.log`。
 - UTF-8 源码与配置：`.py`、`.c`、`.h`、`.cc`、`.cpp`、`.cxx`、`.hh`、`.hpp`、`.hxx`、`.cs`、`.java`、`.js`、`.jsx`、`.ts`、`.tsx`、`.go`、`.rs`、`.sql`、`.html`、`.css`、`.xml`、`.json`、`.yaml`、`.yml`、`.toml`、`.ini`。按 `text/plain` 存储类型及预览，不执行、不渲染为网页。
 
-新建目录、上传、重命名、移动和恢复均在网盘锁内检查目标目录内的文件和子目录重名。用于上传的物理存储键由服务器管理，前端只使用文件 UUID。开发和生产配置入口见[部署手册](deployment.md)。
+新建目录、上传、改名、移动和恢复时，服务端在空间锁内检查同名文件和目录。前端仅使用文件 UUID，存储键由服务端管理。环境配置见[部署手册](deployment.md)。
 
-上传、文件改名和新建文件夹按本机 Windows 11（NTFS、默认不区分大小写）实测的普通名称规则处理。名称最长 255 个 UTF-16 单元（含扩展名），保留原字符，不做 Unicode 归一化。中文全角冒号、组合字符、表情和零宽连接符均可使用；拒绝 Windows 禁用的半角字符 `\ / : * ? " < > |`、U+0000 至 U+001F、末尾半角空格或英文句点，以及单独的 `NUL`。本机可正常创建的 `NUL.txt`、`COM1.txt` 等不再被历史设备名名单拦截；这些名称在旧版 Windows 上下载时可能需要另存为其他名称。不涵盖扩展路径或目录大小写敏感模式。敏感词、扩展名白名单、容量和文件内容安全审核照旧。
+<a id="file-names"></a>
+
+**文件命名规则**
+
+文件名沿用 Windows 11 默认 NTFS 的大小写比较规则。名称含扩展名最长 255 个 UTF-16 单元，保留原字符，不做 Unicode 归一化。允许全角冒号、组合字符、表情和零宽连接符。禁止半角字符 `\ / : * ? " < > |`、U+0000 至 U+001F、末尾半角空格或英文句点，以及单独的 `NUL`。部分旧版 Windows 保存 `NUL.txt`、`COM1.txt` 时可能需要改名。扩展路径和区分大小写的目录不在兼容范围内。
 
 `page` 和 `directories` 使用 Django `Paginator.get_page()`。无法解析的页码取第一页，越界页码取最后一页。
 
@@ -282,7 +295,7 @@ JPEG、PNG 和 UTF-8 文本支持预览。PDF 可创建下载分享。创建成�
 
 ### 可签收的交付单
 
-发送者创建链接后自行转发，交付单入口复用 `sharing:access_log`。展示交付文件名 `delivery.sent_name`、SHA-256 `delivery.sha256`、接收账号 `share.recipient`、当前风险 `risk.label`、分享规则和分页日志。文件改名后仍显示交付原名。时间均由服务端记录。
+发送人自行转发链接。交付单沿用 `sharing:access_log`，显示交付时名称 `delivery.sent_name`、摘要 `delivery.sha256`、接收账号 `share.recipient`、风险 `risk.label`、分享规则及分页日志。改名不影响交付记录，时间以服务器为准。
 
 | 时间字段 | 含义 |
 | --- | --- |
@@ -292,11 +305,11 @@ JPEG、PNG 和 UTF-8 文本支持预览。PDF 可创建下载分享。创建成�
 | `delivery.received_at` | 接收人点击“确认收到”的时间。签收后隐藏按钮，重复提交保持首次记录。 |
 | `share.revoked_at` | 撤销后保留历史，停止后续访问及签收。 |
 
-下载返回附件，浏览器可能保留原详情页。接收人下载后可在该页直接确认。前端不得在下载请求完成时自动签收。最后一次下载用完后仍能签收，无需再次下载。若链接仍有效而浏览器会话已失效，重新打开原链接并完成身份及密码校验。签收只确认收件，不表示已阅读。
+下载后，接收人可在原详情页签收。即使次数用完也能签收，前端不得自动代签。会话过期而链接仍有效时，重新打开原链接并完成身份和密码验证。签收仅表示收到文件。
 
-后端在查看、解锁、预览和下载时重新核对账号与链接状态。链接凭证在会话内的期限是链接剩余时长与 30 分钟中的较短者，超时可重新打开原始链接。预览不消耗下载次数。服务器确认原件可打开后在事务内记一次下载，再开始发送数据，前端应把下载按钮作为用户主动操作。
+查看、解锁、预览和下载前，服务端都会复核账号与链接状态。会话凭证最长有效 30 分钟，且不超过链接期限。预览不计次。用户主动下载时，服务器打开原件并在事务内计次，提交后开始传输。
 
-重做入口页时，可复用 [share.js](../static/share.js)。保留 `form#share-entry`、隐藏字段 `token`、CSRF 字段和 `#share-status`。自写脚本时按现有顺序读取 URL 片段、清理地址栏中的片段，再将令牌提交到固定 POST 入口。浏览器的 HTTP GET 不携带片段。
+入口页可沿用 [share.js](../static/share.js) 和 `form#share-entry`，保留隐藏字段 `token`、CSRF 字段与 `#share-status`。GET 请求不携带 URL 片段。脚本应读取片段、清理地址栏，再向固定入口 POST 令牌。
 
 ## 5. 审计与运维后台
 
@@ -379,7 +392,7 @@ Admin 路由的 `{id}` 为对象主键。框架还注册以下辅助路径。
 
 ## 从 develop 迁移旧前端
 
-[旧路由适配器](../config/legacy.py)复用模块化视图与会话。下表中的 `{id}` 是文件 UUID，撤销行使用分享 UUID。POST 使用同源表单、会话 Cookie 和 CSRF 令牌。除上传使用 multipart 外，表单可用 `application/x-www-form-urlencoded`。页面接口返回 HTML 或跳转。新前端优先使用上文列出的带命名空间的 URL。
+[旧路由适配器](../config/legacy.py)沿用现有视图与会话。下表的 `{id}` 表示文件 UUID，撤销操作使用分享 UUID。POST 需同源表单、会话 Cookie 和 CSRF 令牌。上传使用 multipart，其他表单可用 `application/x-www-form-urlencoded`。页面返回 HTML 或重定向。新页面建议使用带命名空间的 URL。
 
 | 旧入口 | 主入口 | 转接行为 |
 | --- | --- | --- |
@@ -407,7 +420,7 @@ request_id=7aff9ef8-0486-4fc3-92c3-97b8d54430a1&recipient=assistant&permission=d
 
 旧版必填 `request_id`、`hours`（1、24、168）和 `audience`。`account` 需要其他有效账号 `username`，`public` 对应留空接收人。旧版固定允许下载。提取密码、限次、仅预览和签收使用新版表单。两种入口都执行内容策略，敏感文件不能通过旧表单公开分享。
 
-新链接统一为 `/share/open/#<token>`。旧路径要求浏览器启用 JavaScript，令牌必须匹配当前 MySQL 中的有效分享。原 SQLite 数据和令牌不会随代码合并导入，参见[升级说明](技术文档.md)。
+新链接统一为 `/share/open/#<token>`。旧路径要求浏览器启用 JavaScript，令牌必须匹配当前 MySQL 中的有效分享。原 SQLite 数据和令牌不会随代码合并导入。
 
 ## 7. 最小前端示例
 

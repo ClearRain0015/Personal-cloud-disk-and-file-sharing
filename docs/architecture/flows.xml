@@ -1,9 +1,9 @@
 <mxfile host="app.diagrams.net">
-<diagram id="boundaries" name="01   信任边界  /  谁把什么交给了谁">
+<diagram id="boundaries" name="01   信任边界  /  数据流向与权限检查">
 <mxGraphModel grid="1" pageWidth="1020" pageHeight="613">
 <root>
 <mxCell id="0"/><mxCell id="1" parent="0"/>
-<mxCell id="title" value="01   信任边界  /  谁把什么交给了谁" style="text;strokeColor=none;fillColor=none;fontSize=22;align=left;fontStyle=1;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="24" y="12" width="960" height="36" as="geometry"/></mxCell>
+<mxCell id="title" value="01   信任边界  /  数据流向与权限检查" style="text;strokeColor=none;fillColor=none;fontSize=22;align=left;fontStyle=1;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="24" y="12" width="960" height="36" as="geometry"/></mxCell>
 <mxCell id="browser" value="浏览器 · B1 / B6&#xa;凭据、原件与页面" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#EAF2FF;strokeColor=#3972C3;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="24" y="66" width="282" height="82" as="geometry"/></mxCell>
 <mxCell id="front" value="Nginx · HTTPS&#xa;覆盖代理标头、限制请求体" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#EAF2FF;strokeColor=#3972C3;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="369" y="66" width="282" height="82" as="geometry"/></mxCell>
 <mxCell id="assets" value="静态资源&#xa;/static/ · CSS / JS" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#E0F6F2;strokeColor=#087B74;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="714" y="66" width="282" height="82" as="geometry"/></mxCell>
@@ -27,11 +27,11 @@
 </root>
 </mxGraphModel>
 </diagram>
-<diagram id="entities" name="02   数据关系  /  箭头从主体指向关联数据">
+<diagram id="entities" name="02   数据关系  /  主要实体及其关联">
 <mxGraphModel grid="1" pageWidth="1020" pageHeight="613">
 <root>
 <mxCell id="0"/><mxCell id="1" parent="0"/>
-<mxCell id="title" value="02   数据关系  /  箭头从主体指向关联数据" style="text;strokeColor=none;fillColor=none;fontSize=22;align=left;fontStyle=1;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="24" y="12" width="960" height="36" as="geometry"/></mxCell>
+<mxCell id="title" value="02   数据关系  /  主要实体及其关联" style="text;strokeColor=none;fillColor=none;fontSize=22;align=left;fontStyle=1;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="24" y="12" width="960" height="36" as="geometry"/></mxCell>
 <mxCell id="space" value="DriveSpace · 每人至多 1 个&#xa;配额、占用、根目录" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#E0F6F2;strokeColor=#087B74;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="24" y="66" width="282" height="82" as="geometry"/></mxCell>
 <mxCell id="user" value="User · 登录身份&#xa;文件所有者 / 接收人" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#EAF2FF;strokeColor=#3972C3;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="369" y="66" width="282" height="82" as="geometry"/></mxCell>
 <mxCell id="acct" value="PointsAccount · 至多 1 个&#xa;余额、累计扩容" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#F0ECFF;strokeColor=#7355BA;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="714" y="66" width="282" height="82" as="geometry"/></mxCell>
@@ -55,12 +55,12 @@
 </root>
 </mxGraphModel>
 </diagram>
-<diagram id="upload" name="03   上传  /  从表单到私有原件，再到访问决策">
+<diagram id="upload" name="03   上传  /  文件校验、存储与访问控制">
 <mxGraphModel grid="1" pageWidth="1020" pageHeight="613">
 <root>
 <mxCell id="0"/><mxCell id="1" parent="0"/>
-<mxCell id="title" value="03   上传  /  从表单到私有原件，再到访问决策" style="text;strokeColor=none;fillColor=none;fontSize=22;align=left;fontStyle=1;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="24" y="12" width="960" height="36" as="geometry"/></mxCell>
-<mxCell id="form" value="01   upload&#xa;UploadForm · 单个文件" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#EAF2FF;strokeColor=#3972C3;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="24" y="66" width="282" height="82" as="geometry"/></mxCell>
+<mxCell id="title" value="03   上传  /  文件校验、存储与访问控制" style="text;strokeColor=none;fillColor=none;fontSize=22;align=left;fontStyle=1;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="24" y="12" width="960" height="36" as="geometry"/></mxCell>
+<mxCell id="form" value="01   upload&#xa;UploadForm · 逐项校验" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#EAF2FF;strokeColor=#3972C3;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="24" y="66" width="282" height="82" as="geometry"/></mxCell>
 <mxCell id="stage" value="02   stage_upload&#xa;分块暂存、累计字节" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#EAF2FF;strokeColor=#3972C3;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="369" y="66" width="282" height="82" as="geometry"/></mxCell>
 <mxCell id="prep" value="03   validate_content&#xa;prepare · 类型、策略、摘要" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#EAF2FF;strokeColor=#3972C3;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="714" y="66" width="282" height="82" as="geometry"/></mxCell>
 <mxCell id="commit" value="06   提交数据库&#xa;文件、检测、容量、审计" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#E0F6F2;strokeColor=#087B74;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="24" y="203" width="282" height="82" as="geometry"/></mxCell>
@@ -86,11 +86,11 @@
 </root>
 </mxGraphModel>
 </diagram>
-<diagram id="delivery" name="04   交付单  /  从链接到两次独立的提交">
+<diagram id="delivery" name="04   交付单  /  下载授权与签收">
 <mxGraphModel grid="1" pageWidth="1020" pageHeight="613">
 <root>
 <mxCell id="0"/><mxCell id="1" parent="0"/>
-<mxCell id="title" value="04   交付单  /  从链接到两次独立的提交" style="text;strokeColor=none;fillColor=none;fontSize=22;align=left;fontStyle=1;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="24" y="12" width="960" height="36" as="geometry"/></mxCell>
+<mxCell id="title" value="04   交付单  /  下载授权与签收" style="text;strokeColor=none;fillColor=none;fontSize=22;align=left;fontStyle=1;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="24" y="12" width="960" height="36" as="geometry"/></mxCell>
 <mxCell id="make" value="01   create_link&#xa;接收人、版本、摘要" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#EAF2FF;strokeColor=#3972C3;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="24" y="66" width="282" height="82" as="geometry"/></mxCell>
 <mxCell id="enter" value="02   enter / unlock&#xa;会话持有证明、提取密码" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#EAF2FF;strokeColor=#3972C3;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="369" y="66" width="282" height="82" as="geometry"/></mxCell>
 <mxCell id="pre" value="03   _authorize_read&#xa;账号、内容、次数与确认" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#EAF2FF;strokeColor=#3972C3;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="714" y="66" width="282" height="82" as="geometry"/></mxCell>
@@ -115,11 +115,11 @@
 </root>
 </mxGraphModel>
 </diagram>
-<diagram id="points" name="05   积分  /  两种操作如何识别重复提交">
+<diagram id="points" name="05   积分  /  签到与兑换去重">
 <mxGraphModel grid="1" pageWidth="1020" pageHeight="613">
 <root>
 <mxCell id="0"/><mxCell id="1" parent="0"/>
-<mxCell id="title" value="05   积分  /  两种操作如何识别重复提交" style="text;strokeColor=none;fillColor=none;fontSize=22;align=left;fontStyle=1;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="24" y="12" width="960" height="36" as="geometry"/></mxCell>
+<mxCell id="title" value="05   积分  /  签到与兑换去重" style="text;strokeColor=none;fillColor=none;fontSize=22;align=left;fontStyle=1;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="24" y="12" width="960" height="36" as="geometry"/></mxCell>
 <mxCell id="page" value="网页表单&#xa;points.views" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#EAF2FF;strokeColor=#3972C3;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="24" y="66" width="282" height="82" as="geometry"/></mxCell>
 <mxCell id="service" value="points.services&#xa;两种入口共用业务逻辑" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#EAF2FF;strokeColor=#3972C3;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="369" y="66" width="282" height="82" as="geometry"/></mxCell>
 <mxCell id="api" value="JSON 请求&#xa;config.api" style="rounded=1;arcSize=14;whiteSpace=wrap;fillColor=#EAF2FF;strokeColor=#3972C3;strokeWidth=1.6;fontSize=17;fontColor=#15304B;" vertex="1" parent="1"><mxGeometry x="714" y="66" width="282" height="82" as="geometry"/></mxCell>
