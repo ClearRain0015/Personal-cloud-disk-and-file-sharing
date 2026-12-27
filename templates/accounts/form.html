@@ -14,7 +14,7 @@
   {% if profile %}<p class="subtle">{{ user.username }} · <a href="{% url 'accounts:password' %}">修改密码</a></p>{% endif %}
   {% if notice %}<p class="notice error" role="alert">{{ notice }}</p>{% endif %}
   {% if operator_login %}<p class="subtle">使用已获运维权限的工作人员账号登录。</p>
-  {% elif login_page %}<p class="subtle">如果用户名带有 # 后缀，请一并输入。</p>{% endif %}
+  {% elif login_page %}<p class="subtle">可用已填写的邮箱或完整用户名登录。使用用户名时，请一并输入 # 后缀（如有）。</p>{% endif %}
   <form method="post">
     {% csrf_token %}
     {{ form.as_p }}

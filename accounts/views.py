@@ -18,7 +18,7 @@ from django.utils.decorators import method_decorator
 from audit.models import Event, Result
 from audit.services import client_ip, record
 
-from .forms import ProfileForm, RegistrationForm
+from .forms import USERNAME_MAX_LENGTH, AccountAuthenticationForm, ProfileForm, RegistrationForm
 from .services import AttemptDecision, consume_attempts
 
 
@@ -54,28 +54,38 @@ class RegisterView(CreateView):
             form.add_error("username", exc)
             return self.form_invalid(form)
         record(self.request, Event.REGISTER, actor=self.object)
-        messages.success(self.request, f"账号已创建，请记住并使用完整用户名 {self.object.username} 登录。")
+        messages.success(self.request, f"账号已创建。完整用户名为 {self.object.username}，可用于登录和接收分享。")
         return response
 
 
 class AccountLoginView(LoginView):
+    form_class = AccountAuthenticationForm
     template_name = "accounts/form.html"
     audit_scope = ""
     extra_context = {"title": "登录网盘", "action": "登录", "login_page": True}
 
+    def get_login_subject(self, form):
+        return form.login_subject
+
     def post(self, request, *args, **kwargs):
-        subject = unicodedata.normalize("NFKC", request.POST.get("username", "")[:150]).casefold()
-        decision = consume_attempts(
-            ("login_ip", client_ip(request) or "unknown", 40),
-            ("login_subject", subject, 10),
-        )
+        # Apply the IP limit before resolving any submitted login identifier in the database.
+        decision = consume_attempts(("login_ip", client_ip(request) or "unknown", 40))
         if decision is not AttemptDecision.ALLOW:
-            if decision is AttemptDecision.FIRST_DENIAL:
-                record(request, Event.LOGIN, Result.LIMITED, object_type=self.audit_scope)
-            context = self.get_context_data(form=self.form_class(request=request))
-            context["notice"] = "登录尝试次数过多，请稍后再试。"
-            return self.render_to_response(context, status=429, headers={"Retry-After": "900"})
-        return super().post(request, *args, **kwargs)
+            return self.rate_limited(decision)
+        form = self.get_form()
+        decision = consume_attempts(("login_subject", self.get_login_subject(form), 10))
+        if decision is not AttemptDecision.ALLOW:
+            return self.rate_limited(decision)
+        if form.is_valid():
+            return self.form_valid(form)
+        return self.form_invalid(form)
+
+    def rate_limited(self, decision):
+        if decision is AttemptDecision.FIRST_DENIAL:
+            record(self.request, Event.LOGIN, Result.LIMITED, object_type=self.audit_scope)
+        form = self.get_form_class()(request=self.request)
+        context = self.get_context_data(form=form, notice="登录尝试次数过多，请稍后再试。")
+        return self.render_to_response(context, status=429, headers={"Retry-After": "900"})
 
     def form_valid(self, form):
         response = super().form_valid(form)
@@ -93,6 +103,10 @@ class OperationsLoginView(AccountLoginView):
     extra_context = {
         "title": "管理员登录", "action": "登录运维后台", "login_page": True, "operator_login": True,
     }
+
+    def get_login_subject(self, form):
+        username = form.data.get("username", "")[:USERNAME_MAX_LENGTH].strip()
+        return unicodedata.normalize("NFKC", username).casefold()
 
     def get_redirect_url(self):
         target = super().get_redirect_url()

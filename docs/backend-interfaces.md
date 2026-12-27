@@ -193,10 +193,12 @@ HTTP 表中列的是业务用法。Django 通用页面可额外处理 HEAD/OPTIO
 | --- | --- | --- | --- |
 | GET `/` | `home` | 任意 | `302 → /drive/` |
 | GET、POST `/account/register/` | `accounts:register` | `DRIVE_PUBLIC_REGISTRATION=1` 时向访客开放。关闭返回 `404`，已登录且开启时跳回网盘。每 IP 每 10 分钟最多提交 10 次，超出返回 `429`。POST `username`、`password1`、`password2`，可选 `email`。基础用户名最长 141 字符，可重名。系统附加全站唯一的 `#` 和 4 位随机数字，碰撞多次后扩为 6 或 8 位。注册和改密均要求至少 10 位，仅允许英文大写字母、小写字母、数字、特殊符号（`@_-!/`），每类至少一位，并保留 Django 的相似度和常见密码检查。 | GET `200` 表单。注册成功 `302 → /account/login/`，提示用于登录和接收分享的完整用户名。校验失败 `200` 表单错误。 |
-| GET、POST `/account/login/` | `accounts:login` | 任意。POST `username`、`password`，可选 `next`；GET 也可携带 `next`。 | GET `200` 表单。成功 `302` 到安全的 `next` 或 `/`；失败 `200` 表单错误；应用限流 `429`，含 `Retry-After: 900`。 |
+| GET、POST `/account/login/` | `accounts:login` | 任意。POST `username`（邮箱或完整用户名）、`password`，可选 `next`；GET 也可携带 `next`。旧 `/login/` 行为相同。 | GET `200` 表单。成功 `302` 到安全的 `next` 或 `/`；失败 `200` 表单错误；应用限流 `429`，含 `Retry-After: 900`。 |
 | POST `/account/logout/` | `accounts:logout` | 当前会话，可选 `next`。 | 清理会话，通常 `302 → /account/login/`。有效的 `next` 可指定同站跳转。 |
 | GET、POST `/account/profile/` | `accounts:profile` | 已登录。POST `first_name`、`last_name`、`email`，均可为空，姓名各最长 150 字符。 | GET `200` 本人表单。保存成功 `302` 回资料页，错误 `200` 表单。 |
 | GET、POST `/account/password/` | `accounts:password` | 已登录。POST `old_password`、`new_password1`、`new_password2`。 | GET `200` 表单。成功 `302 → /account/profile/`，当前登录保持有效；错误 `200` 表单。 |
+
+普通登录时去掉标识符首尾空白，优先按原规则匹配已有用户名；只有未匹配用户名时才按有效邮箱查询，不区分大小写。历史重复邮箱不能用于登录，可先用完整用户名登录再修改资料。注册或修改资料时表单会检查新填写的邮箱是否已被使用，邮箱仍为可选且不做所有权验证。匹配到同一账号的邮箱和用户名共用账号限流；独立管理员入口仍用用户名。
 
 ## 3. 个人网盘与回收站
 
